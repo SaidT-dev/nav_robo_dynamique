@@ -44,6 +44,21 @@ def screen_cell_size(root, rows=ROWS, cols=COLS):
   return cell_size(rows, cols, max_width, max_height)
 
 
+def cell_style(value):
+  """Couleur de fond et symbole d'une case selon son état."""
+  if value == OBSTACLE:
+    return COLOR_OBSTACLE, ""
+  if value == START:
+    return COLOR_START, "🚩"
+  if value == END:
+    return COLOR_END, "🎯"
+  if value == PATH:
+    return COLOR_PATH, ""
+  if value == ROBOT:
+    return COLOR_ROBOT, "🤖"
+  return COLOR_EMPTY_CELL, ""
+
+
 class ModernPathfindingUI:
 
   def __init__(self, root):
@@ -73,6 +88,7 @@ class ModernPathfindingUI:
 
     self.mode = "obstacle"
     self.current_path = []
+    self.path_cells = set()
     self.is_moving = False
     self.animation_id = None
     self.speed_ms = 200  # Vitesse initiale du robot
@@ -83,7 +99,7 @@ class ModernPathfindingUI:
     self.path_length = 0
 
     self.setup_ui()
-    self.draw_grid()
+    self.build_canvas()
 
   def setup_ui(self):
     """Construit l'interface graphique style Dashboard moderne."""
@@ -318,45 +334,44 @@ class ModernPathfindingUI:
         fg="#11111B" if mode == "end" else COLOR_TEXT,
     )
 
-  def draw_grid(self):
-    """Dessine la grille avec symboles et couleurs néons."""
+  def build_canvas(self):
+    """Crée les items du canvas UNE seule fois (F-013)."""
     self.canvas.delete("all")
+    self.cell_items = {}
+    self.cell_texts = {}
+    self.view = {}
+    font = ("Segoe UI", max(6, self.cell_size - 2))
     for r in range(ROWS):
       for c in range(COLS):
-        color = COLOR_EMPTY_CELL
-        val = self.grid[r][c]
-        text_symbol = ""
-
-        if val == OBSTACLE:
-          color = COLOR_OBSTACLE
-        elif val == START:
-          color = COLOR_START
-          text_symbol = "🚩"
-        elif val == END:
-          color = COLOR_END
-          text_symbol = "🎯"
-        elif val == PATH:
-          color = COLOR_PATH
-        elif val == ROBOT:
-          color = COLOR_ROBOT
-          text_symbol = "🤖"
-
         x1, y1 = c * self.cell_size, r * self.cell_size
         x2, y2 = x1 + self.cell_size, y1 + self.cell_size
-
-        # Rectangle de cellule
-        self.canvas.create_rectangle(
-            x1, y1, x2, y2, fill=color, outline=COLOR_GRID_BORDER, width=1
+        self.cell_items[(r, c)] = self.canvas.create_rectangle(
+            x1, y1, x2, y2,
+            fill=COLOR_EMPTY_CELL, outline=COLOR_GRID_BORDER, width=1,
         )
+        self.cell_texts[(r, c)] = self.canvas.create_text(
+            x1 + self.cell_size // 2,
+            y1 + self.cell_size // 2,
+            text="",
+            font=font,
+        )
+    self.draw_grid()
 
-        # Symbole au centre si présent
-        if text_symbol:
-          self.canvas.create_text(
-              x1 + self.cell_size // 2,
-              y1 + self.cell_size // 2,
-              text=text_symbol,
-              font=("Segoe UI", 12),
-          )
+  def update_cell(self, r, c):
+    """Met à jour une seule case, seulement si l'affichage diffère."""
+    value = self.grid[r][c]
+    if self.view.get((r, c)) == value:
+      return
+    color, symbol = cell_style(value)
+    self.canvas.itemconfig(self.cell_items[(r, c)], fill=color)
+    self.canvas.itemconfig(self.cell_texts[(r, c)], text=symbol)
+    self.view[(r, c)] = value
+
+  def draw_grid(self):
+    """Recalcule l'affichage de toutes les cases (démarrage, reset)."""
+    for r in range(ROWS):
+      for c in range(COLS):
+        self.update_cell(r, c)
 
   def get_cell_from_coord(self, event):
     c = event.x // self.cell_size
@@ -377,6 +392,7 @@ class ModernPathfindingUI:
 
   def modify_cell(self, cell):
     r, c = cell
+    changed = set()
     if self.mode == "obstacle":
       if (
           (r, c) != self.start
@@ -384,6 +400,7 @@ class ModernPathfindingUI:
           and (r, c) != self.robot_pos
       ):
         self.grid[r][c] = OBSTACLE if self.grid[r][c] != OBSTACLE else EMPTY
+        changed.add((r, c))
 
         # Temps réel : un obstacle posé sur le chemin l'invalide ou le recalcule
         if (r, c) in self.current_path:
@@ -394,35 +411,51 @@ class ModernPathfindingUI:
 
     elif self.mode == "start":
       if self.grid[r][c] != END and not self.is_moving:
-        old_r, old_c = self.start
-        self.grid[old_r][old_c] = EMPTY
+        old_cell = self.start
+        self.grid[old_cell[0]][old_cell[1]] = EMPTY
         self.start = (r, c)
         self.robot_pos = (r, c)
         self.grid[r][c] = START
+        changed.update({old_cell, (r, c)})
     elif self.mode == "end":
       if self.grid[r][c] != START and not self.is_moving:
-        old_r, old_c = self.end
-        self.grid[old_r][old_c] = EMPTY
+        old_cell = self.end
+        self.grid[old_cell[0]][old_cell[1]] = EMPTY
         self.end = (r, c)
         self.grid[r][c] = END
+        changed.update({old_cell, (r, c)})
 
-    self.draw_grid()
+    for cr, cc in changed:
+      self.update_cell(cr, cc)
+
+  def _clear_path_cells(self):
+    """Efface uniquement les cases PATH affichées, pas toute la grille."""
+    for r, c in self.path_cells:
+      if self.grid[r][c] == PATH:
+        self.grid[r][c] = EMPTY
+        self.update_cell(r, c)
+    self.path_cells = set()
+
+  def _show_path(self, path):
+    """Affiche les cases PATH du nouveau chemin (les autres sont effacées)."""
+    self._clear_path_cells()
+    cells = set()
+    for r, c in path or []:
+      if (r, c) != self.end and (r, c) != self.robot_pos:
+        self.grid[r][c] = PATH
+        cells.add((r, c))
+        self.update_cell(r, c)
+    self.path_cells = cells
 
   def _invalidate_path(self):
     """Chemin périmé : aucun courant_path et aucune case PATH restante."""
     self.current_path = []
     self.path_length = 0
-    for r in range(ROWS):
-      for c in range(COLS):
-        if self.grid[r][c] == PATH:
-          self.grid[r][c] = EMPTY
+    self._clear_path_cells()
     self.update_metrics_display()
 
   def calculate_path(self):
-    for r in range(ROWS):
-      for c in range(COLS):
-        if self.grid[r][c] == PATH:
-          self.grid[r][c] = EMPTY
+    self._clear_path_cells()
 
     path, elapsed_time, explored = run_astar(self.grid, self.robot_pos, self.end)
     self.calc_time = elapsed_time
@@ -431,14 +464,11 @@ class ModernPathfindingUI:
     if path:
       self.current_path = path
       self.path_length = len(path)
-      for r, c in path:
-        if (r, c) != self.end and (r, c) != self.robot_pos:
-          self.grid[r][c] = PATH
+      self._show_path(path)
     else:
       self.path_length = 0
 
     self.update_metrics_display()
-    self.draw_grid()
 
   def update_metrics_display(self):
     self.lbl_time.config(text=f"⏱️ Temps de calcul : {self.calc_time:.3f} ms")
@@ -455,19 +485,12 @@ class ModernPathfindingUI:
       if replanned:
         if not path:
           self._invalidate_path()
-          self.draw_grid()
           return
         self.current_path = path
         self.calc_time = elapsed
         self.explored_nodes = explored
         self.path_length = len(path)
-        for r in range(ROWS):
-          for c in range(COLS):
-            if self.grid[r][c] == PATH:
-              self.grid[r][c] = EMPTY
-        for r, c in path:
-          if (r, c) != self.end and (r, c) != self.robot_pos:
-            self.grid[r][c] = PATH
+        self._show_path(path)
         self.update_metrics_display()
 
       self.is_moving = True
@@ -498,19 +521,12 @@ class ModernPathfindingUI:
       if not path:
         self._invalidate_path()
         self.stop_robot()
-        self.draw_grid()
         return
       self.current_path = path
       self.calc_time = elapsed
       self.explored_nodes = explored
       self.path_length = len(path)
-      for r in range(ROWS):
-        for c in range(COLS):
-          if self.grid[r][c] == PATH:
-            self.grid[r][c] = EMPTY
-      for r, c in path:
-        if (r, c) != self.end and (r, c) != self.robot_pos:
-          self.grid[r][c] = PATH
+      self._show_path(path)
       self.update_metrics_display()
 
     next_step = next_free_step(self.grid, self.current_path)
@@ -522,12 +538,13 @@ class ModernPathfindingUI:
     old_r, old_c = self.robot_pos
     if (old_r, old_c) != self.start:
       self.grid[old_r][old_c] = EMPTY
+      self.update_cell(old_r, old_c)
 
     self.robot_pos = next_step
     if self.robot_pos != self.end:
       self.grid[self.robot_pos[0]][self.robot_pos[1]] = ROBOT
+      self.update_cell(*self.robot_pos)
 
-    self.draw_grid()
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
   def recalculate_dynamic_path(self):
@@ -538,18 +555,10 @@ class ModernPathfindingUI:
     if path:
       self.current_path = path
       self.path_length = len(path)
-      for r in range(ROWS):
-        for c in range(COLS):
-          if self.grid[r][c] == PATH:
-            self.grid[r][c] = EMPTY
-      for r, c in path:
-        if (r, c) != self.end and (r, c) != self.robot_pos:
-          self.grid[r][c] = PATH
-      self.draw_grid()
+      self._show_path(path)
     else:
       self._invalidate_path()
       self.stop_robot()
-      self.draw_grid()
 
     self.update_metrics_display()
 
@@ -560,6 +569,7 @@ class ModernPathfindingUI:
     self.end = END_CELL
     self.robot_pos = self.start
     self.current_path = []
+    self.path_cells = set()
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.path_length = 0
