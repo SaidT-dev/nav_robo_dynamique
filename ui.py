@@ -4,7 +4,6 @@ import tkinter as tk
 from tkinter import ttk
 
 from config import (
-    CELL_SIZE,
     COLOR_BG_DARK,
     COLOR_CARD_BG,
     COLOR_EMPTY_CELL,
@@ -20,15 +19,29 @@ from config import (
     COLS,
     EMPTY,
     END,
+    END_CELL,
     OBSTACLE,
     PATH,
     ROBOT,
     ROWS,
     START,
+    START_CELL,
+    cell_size,
 )
 from model import create_grid
 from pathfinding import run_astar
 from simulation import next_free_step, refreshed_path
+
+# Chrome de la fenêtre : panneau latéral et en-tête (pixels).
+SIDEBAR_WIDTH = 340
+CHROME_HEIGHT = 190
+
+
+def screen_cell_size(root, rows=ROWS, cols=COLS):
+  """Taille de case qui fait tenir la grille dans l'écran disponible."""
+  max_width = max(200, root.winfo_screenwidth() - SIDEBAR_WIDTH)
+  max_height = max(200, root.winfo_screenheight() - CHROME_HEIGHT)
+  return cell_size(rows, cols, max_width, max_height)
 
 
 class ModernPathfindingUI:
@@ -42,10 +55,17 @@ class ModernPathfindingUI:
     self.root.config(bg=COLOR_BG_DARK)
     self.root.resizable(False, False)
 
+    # Taille de case calculée pour que la grille tienne à l'écran.
+    self.cell_size = screen_cell_size(self.root)
+    self.root.geometry(
+        f"{self.cell_size * COLS + SIDEBAR_WIDTH}x"
+        f"{self.cell_size * ROWS + CHROME_HEIGHT}"
+    )
+
     # Grille de données
     self.grid = create_grid()
-    self.start = (2, 2)
-    self.end = (17, 17)
+    self.start = START_CELL
+    self.end = END_CELL
     self.robot_pos = self.start
 
     self.grid[self.start[0]][self.start[1]] = START
@@ -100,8 +120,8 @@ class ModernPathfindingUI:
 
     self.canvas = tk.Canvas(
         grid_frame,
-        width=COLS * CELL_SIZE,
-        height=ROWS * CELL_SIZE,
+        width=COLS * self.cell_size,
+        height=ROWS * self.cell_size,
         bg=COLOR_EMPTY_CELL,
         highlightthickness=0,
     )
@@ -321,8 +341,8 @@ class ModernPathfindingUI:
           color = COLOR_ROBOT
           text_symbol = "🤖"
 
-        x1, y1 = c * CELL_SIZE, r * CELL_SIZE
-        x2, y2 = x1 + CELL_SIZE, y1 + CELL_SIZE
+        x1, y1 = c * self.cell_size, r * self.cell_size
+        x2, y2 = x1 + self.cell_size, y1 + self.cell_size
 
         # Rectangle de cellule
         self.canvas.create_rectangle(
@@ -332,15 +352,15 @@ class ModernPathfindingUI:
         # Symbole au centre si présent
         if text_symbol:
           self.canvas.create_text(
-              x1 + CELL_SIZE // 2,
-              y1 + CELL_SIZE // 2,
+              x1 + self.cell_size // 2,
+              y1 + self.cell_size // 2,
               text=text_symbol,
               font=("Segoe UI", 12),
           )
 
   def get_cell_from_coord(self, event):
-    c = event.x // CELL_SIZE
-    r = event.y // CELL_SIZE
+    c = event.x // self.cell_size
+    r = event.y // self.cell_size
     if 0 <= r < ROWS and 0 <= c < COLS:
       return r, c
     return None
@@ -536,8 +556,8 @@ class ModernPathfindingUI:
   def reset_grid(self):
     self.stop_robot()
     self.grid = create_grid()
-    self.start = (2, 2)
-    self.end = (17, 17)
+    self.start = START_CELL
+    self.end = END_CELL
     self.robot_pos = self.start
     self.current_path = []
     self.calc_time = 0.0

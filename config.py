@@ -1,7 +1,18 @@
 """Constantes de grille, états de case et palette (aucun import Tk)."""
 
-ROWS, COLS = 20, 20
-CELL_SIZE = 32  # Taille en pixels
+ROWS, COLS = 100, 100
+START_CELL = (2, 2)
+END_CELL = (ROWS - 3, COLS - 3)
+
+# Taille de case : la grille doit tenir à l'écran, sans devenir illisible.
+MIN_CELL_SIZE = 4
+CANVAS_MAX_WIDTH = 760
+CANVAS_MAX_HEIGHT = 720
+
+
+def cell_size(rows, cols, max_width=CANVAS_MAX_WIDTH, max_height=CANVAS_MAX_HEIGHT):
+    """Taille en pixels d'une case pour tenir dans max_width x max_height."""
+    return max(MIN_CELL_SIZE, min(max_width // cols, max_height // rows))
 
 EMPTY = 0
 OBSTACLE = 1

@@ -64,6 +64,42 @@ def test_f028_obstacle_hors_grille_ignore():
   assert (2, 2) not in path
 
 
+def test_f002_dimensions_par_defaut_100x100():
+  import config
+
+  assert (config.ROWS, config.COLS) == (100, 100)
+  assert config.START_CELL == (2, 2)
+  assert config.END_CELL == (97, 97)
+
+
+def test_f002_taille_de_case_calculée():
+  import config
+
+  # 100x100 dans 760x720 : 7 px par case, la grille tient à l'écran.
+  assert config.cell_size(100, 100, 760, 720) == 7
+  # Très grande grille : minimum raisonnable, jamais 0 ni négatif.
+  assert config.cell_size(500, 500, 760, 720) == config.MIN_CELL_SIZE
+  # Petite grille : plafonnée par la place disponible.
+  assert config.cell_size(4, 4, 760, 720) == 180
+
+
+def test_f002_astar_sur_100x100():
+  grid = make_grid(
+      100,
+      100,
+      obstacles=[(r, 50) for r in range(100) if r != 20],
+      end=(99, 99),
+  )
+  path, _elapsed, _explored = run_astar(grid, (0, 0), (99, 99))
+  assert path is not None
+  assert path[-1] == (99, 99)
+  assert (20, 50) in path
+  assert len(path) == 99 + 99
+  for r, c in path:
+    assert 0 <= r < 100 and 0 <= c < 100
+    assert grid[r][c] != OBSTACLE
+
+
 if __name__ == "__main__":
   failures = 0
   for name, func in sorted(globals().items()):
