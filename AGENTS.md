@@ -1,0 +1,23 @@
+# Contexte du projet
+Projet universitaire (Master 1, TP algorithmique avancée), Thème 2 : navigation intelligente d'un robot dans un environnement dynamique. Énoncé : projet_PA.md (lire une seule fois).
+Langage : Python. Code actuel : robot_pathfinding.py (un seul fichier). Équipe de 3. Remise : 10 décembre 2026, gel des fonctionnalités le 3 décembre.
+
+# Exigences de l'énoncé (ne rien ajouter d'autre)
+- Interface graphique obligatoire : grille, robot, destination, obstacles, chemin tracé en LIGNE reliant le robot à la destination.
+- N1 (13 pts) : chemin valide, obstacles fixes.
+- N2 (+3) : obstacles qui apparaissent/disparaissent PENDANT le déplacement ; si le chemin est bloqué, recalcul et mise à jour de la ligne.
+- N3 (+4) : plus court chemin, temps de calcul BORNÉ, recalcul optimal si nécessaire, affichage actualisé.
+- Si possible : comparer les méthodes (temps, longueur, cases explorées).
+- Code exécutable et démontrable en direct ; rapport de 3 pages max ; modifications possibles en démonstration.
+
+# Précisions de l'encadrant
+Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoires, limite de temps non chiffrée (paramétrable, défaut 100 ms).
+
+# Règles de travail pour l'agent
+- Économie de tokens : ne relis pas un fichier déjà lu sauf s'il a changé. Utilise grep avant de lire. Lis par plages de lignes.
+- Les détails vont dans audit/AUDIT.md et audit/CHANGES.md, pas dans le chat. Réponses de chat : 10 lignes maximum.
+- Ne colle jamais de gros blocs de code dans le chat. Modifie les fichiers directement.
+- Distingue toujours FAIT (observé dans le code), HYPOTHÈSE (à vérifier), EXIGENCE (énoncé). N'invente aucune exigence.
+- Une modification à la fois, petite, testée, avec un commit. Pas de refactorisation hors périmètre.
+- Garde le code lisible : l'équipe doit pouvoir l'expliquer et le modifier en direct.
+- Avant d'écrire du code : annonce les fichiers concernés. Après : lance les tests et note le résultat.
