@@ -365,9 +365,12 @@ class ModernPathfindingUI:
       ):
         self.grid[r][c] = OBSTACLE if self.grid[r][c] != OBSTACLE else EMPTY
 
-        # Temps réel : Recalcul dynamique si un obstacle est posé sur le chemin
-        if self.is_moving and (r, c) in self.current_path:
-          self.recalculate_dynamic_path()
+        # Temps réel : un obstacle posé sur le chemin l'invalide ou le recalcule
+        if (r, c) in self.current_path:
+          if self.is_moving:
+            self.recalculate_dynamic_path()
+          else:
+            self._invalidate_path()
 
     elif self.mode == "start":
       if self.grid[r][c] != END and not self.is_moving:
@@ -426,14 +429,25 @@ class ModernPathfindingUI:
 
   def toggle_robot_movement(self):
     if not self.is_moving:
-      if not self.current_path:
-        path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
+      path, elapsed, explored, replanned = refreshed_path(
+          self.grid, self.robot_pos, self.end, self.current_path
+      )
+      if replanned:
         if not path:
+          self._invalidate_path()
+          self.draw_grid()
           return
         self.current_path = path
         self.calc_time = elapsed
         self.explored_nodes = explored
         self.path_length = len(path)
+        for r in range(ROWS):
+          for c in range(COLS):
+            if self.grid[r][c] == PATH:
+              self.grid[r][c] = EMPTY
+        for r, c in path:
+          if (r, c) != self.end and (r, c) != self.robot_pos:
+            self.grid[r][c] = PATH
         self.update_metrics_display()
 
       self.is_moving = True

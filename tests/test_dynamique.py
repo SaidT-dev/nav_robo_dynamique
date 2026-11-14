@@ -64,6 +64,55 @@ def test_f004_recalcul_impossible_invalide_chemin_perime():
   assert path == []
 
 
+def test_f005_obstacle_a_l_arret_invalide_le_chemin_perime():
+  # Robot à l'arrêt ; un détour existe (lignes 1 et 3).
+  grid = make_grid(start=(2, 0), end=(2, 4))
+  stale, _, _, _ = refreshed_path(grid, (2, 0), (2, 4), [])
+  assert stale == [(2, 1), (2, 2), (2, 3), (2, 4)]
+
+  # Obstacle posé sur le chemin alors que is_moving est faux.
+  grid[2][2] = OBSTACLE
+  assert not path_is_clear(grid, stale)
+
+  path, _, _, replanned = refreshed_path(grid, (2, 0), (2, 4), stale)
+  assert replanned
+  assert path != stale
+  assert path_is_clear(grid, path)
+  assert (2, 2) not in path
+  assert next_free_step(grid, path) != (2, 2)
+
+
+def test_limite_obstacle_sur_la_case_suivante():
+  grid = make_grid(obstacles=[(0, 1)], start=(0, 0), end=(0, 2))
+  stale = [(0, 1), (0, 2)]
+  assert next_free_step(grid, stale) is None
+
+  path, _, _, replanned = refreshed_path(grid, (0, 0), (0, 2), stale)
+  assert replanned
+  assert path_is_clear(grid, path)
+  assert next_free_step(grid, path) != (0, 1)
+
+
+def test_limite_obstacle_sur_la_destination():
+  grid = make_grid(start=(0, 0), end=(2, 2))
+  stale = [(0, 1), (0, 2), (1, 2), (2, 2)]
+  grid[2][2] = OBSTACLE
+
+  path, _, _, replanned = refreshed_path(grid, (0, 0), (2, 2), stale)
+  assert replanned
+  assert path == []
+
+
+def test_limite_obstacle_hors_chemin_ne_change_rien():
+  grid = make_grid(obstacles=[(18, 18)], start=(0, 0), end=(0, 4))
+  stale = [(0, 1), (0, 2), (0, 3), (0, 4)]
+
+  path, _, _, replanned = refreshed_path(grid, (0, 0), (0, 4), stale)
+  assert not replanned
+  assert path == stale
+  assert next_free_step(grid, path) == (0, 1)
+
+
 if __name__ == "__main__":
   failures = 0
   for name, func in sorted(globals().items()):
