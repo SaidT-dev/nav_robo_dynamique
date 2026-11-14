@@ -6,8 +6,6 @@ Description : Application interactive professionnelle avec interface graphique
 =============================================================================
 """
 
-import heapq
-import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -34,6 +32,7 @@ from config import (
     ROWS,
     START,
 )
+from pathfinding import run_astar
 
 
 class ModernPathfindingUI:
@@ -390,58 +389,13 @@ class ModernPathfindingUI:
 
     self.draw_grid()
 
-  def heuristic(self, a, b):
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
-  def run_astar(self, start_node, end_node):
-    start_time = time.perf_counter()
-    explored_count = 0
-
-    open_set = []
-    heapq.heappush(open_set, (0, start_node))
-    came_from = {}
-    g_score = {start_node: 0}
-    f_score = {start_node: self.heuristic(start_node, end_node)}
-
-    while open_set:
-      current = heapq.heappop(open_set)[1]
-      explored_count += 1
-
-      if current == end_node:
-        path = []
-        while current in came_from:
-          path.append(current)
-          current = came_from[current]
-        path.reverse()
-        elapsed_time = (time.perf_counter() - start_time) * 1000
-        return path, elapsed_time, explored_count
-
-      r, c = current
-      neighbors = [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
-      for nr, nc in neighbors:
-        if 0 <= nr < ROWS and 0 <= nc < COLS:
-          if self.grid[nr][nc] == OBSTACLE:
-            continue
-          tentative_g = g_score[current] + 1
-          if tentative_g < g_score.get((nr, nc), float("inf")):
-            came_from[(nr, nc)] = current
-            g_score[(nr, nc)] = tentative_g
-            f_score[(nr, nc)] = tentative_g + self.heuristic(
-                (nr, nc), end_node
-            )
-            if (nr, nc) not in [i[1] for i in open_set]:
-              heapq.heappush(open_set, (f_score[(nr, nc)], (nr, nc)))
-
-    elapsed_time = (time.perf_counter() - start_time) * 1000
-    return None, elapsed_time, explored_count
-
   def calculate_path(self):
     for r in range(ROWS):
       for c in range(COLS):
         if self.grid[r][c] == PATH:
           self.grid[r][c] = EMPTY
 
-    path, elapsed_time, explored = self.run_astar(self.robot_pos, self.end)
+    path, elapsed_time, explored = run_astar(self.grid, self.robot_pos, self.end)
     self.calc_time = elapsed_time
     self.explored_nodes = explored
 
@@ -467,7 +421,7 @@ class ModernPathfindingUI:
   def toggle_robot_movement(self):
     if not self.is_moving:
       if not self.current_path:
-        path, elapsed, explored = self.run_astar(self.robot_pos, self.end)
+        path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
         if not path:
           return
         self.current_path = path
@@ -498,7 +452,7 @@ class ModernPathfindingUI:
       return
 
     if not self.current_path:
-      path, elapsed, explored = self.run_astar(self.robot_pos, self.end)
+      path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
       if path:
         self.current_path = path
         self.calc_time = elapsed
@@ -523,7 +477,7 @@ class ModernPathfindingUI:
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
   def recalculate_dynamic_path(self):
-    path, elapsed, explored = self.run_astar(self.robot_pos, self.end)
+    path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
     self.calc_time = elapsed
     self.explored_nodes = explored
 
