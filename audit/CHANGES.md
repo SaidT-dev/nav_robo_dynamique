@@ -1,0 +1,26 @@
+# CHANGES — journal des lots
+
+## LOT 0 — découpage en modules sans changement de comportement (14 novembre 2026)
+
+Commande de lancement : `python3 main.py`
+
+| Module | Rôle | Ce que l'équipe doit savoir expliquer |
+|---|---|---|
+| `config.py` | Constantes de grille (`ROWS`, `COLS`, `CELL_SIZE`), états de case (`EMPTY`…`ROBOT`), palette du thème sombre. | Pourquoi 20×20 et 32 px sont des constantes centralisées ; où changer la taille de grille. |
+| `model.py` | Structure de grille sans Tk : `create_grid`, `in_bounds`, `neighbors` (4 voisins orthogonaux). | Que le modèle ne dépend pas de Tk et que les voisins sont filtrés par `in_bounds` dans A*. |
+| `pathfinding.py` | `heuristic` (Manhattan) et `run_astar(grid, start, end)` ; retourne `(chemin, durée_ms, nœuds_explorés)`. Aucun import tkinter. | Que l'algorithme est identique à l'original (tas, `came_from`, `g_score`, pas de closed set) ; que le chemin exclut le départ et inclut l'arrivée. |
+| `ui.py` | Classe `ModernPathfindingUI` : fenêtre, canvas, boutons, modes d'édition, dessin, animation, recalcul dynamique, métriques. | Que la classe est déplacée sans modification : mêmes callbacks, mêmes dessins, mêmes défauts. |
+| `main.py` | Point d'entrée : `tk.Tk()`, `ModernPathfindingUI(root)`, `mainloop()`. | Que c'est l'équivalent de l'ancien bloc `if __name__ == "__main__"`. |
+| `tests/test_caracterisation.py` | Compare l'A* courant à `tests/reference.json` sur 10 grilles fixes (chemin, longueur, nœuds explorés). | Que la référence est produite depuis `git fbed0c6:robot_pathfinding.py`, que le temps n'est pas comparé, et que `--regen` régénère la référence. |
+
+### Vérifications
+
+- `python3 tests/test_caracterisation.py` : **10/10 cas identiques** à `git fbed0c6:robot_pathfinding.py`.
+- `python3 -c "import ui"` : OK.
+- `python3 -c "import main"` : OK.
+- `timeout 4 python3 main.py` : fenêtre Tk lancée, code de sortie 124 (processus encore actif, donc `mainloop` en cours).
+- Ancien `robot_pathfinding.py` supprimé après ces vérifications.
+
+### Constat ajouté (non corrigé)
+
+- **F-028** dans `audit/AUDIT.md` : `run_astar` reçoit la grille mais borne avec `ROWS`/`COLS` globaux.

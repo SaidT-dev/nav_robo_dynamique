@@ -1,6 +1,6 @@
 # Contexte du projet
 Projet universitaire (Master 1, TP algorithmique avancée), Thème 2 : navigation intelligente d'un robot dans un environnement dynamique. Énoncé : projet_PA.md (lire une seule fois).
-Langage : Python. Code actuel : robot_pathfinding.py (un seul fichier). Équipe de 3. Remise : 10 décembre 2026, gel des fonctionnalités le 3 décembre.
+Langage : Python. Code découpé en modules (voir Structure). Équipe de 3. Remise : 10 décembre 2026, gel des fonctionnalités le 3 décembre.
 
 # Exigences de l'énoncé (ne rien ajouter d'autre)
 - Interface graphique obligatoire : grille, robot, destination, obstacles, chemin tracé en LIGNE reliant le robot à la destination.
@@ -12,6 +12,15 @@ Langage : Python. Code actuel : robot_pathfinding.py (un seul fichier). Équipe 
 
 # Précisions de l'encadrant
 Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoires, limite de temps non chiffrée (paramétrable, défaut 100 ms).
+
+# Structure
+- `main.py` : point d'entrée (`python3 main.py`) ; crée `tk.Tk`, l'application, lance `mainloop`.
+- `ui.py` : tout Tk — fenêtre, canvas, boutons, événements, dessin, animation, replanification.
+- `config.py` : constantes de grille, états de case, palette.
+- `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
+- `pathfinding.py` : heuristique et A* sans import tkinter ; retourne chemin, durée, nœuds explorés.
+- `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
+- Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 
 # Règles de travail pour l'agent
 - Économie de tokens : ne relis pas un fichier déjà lu sauf s'il a changé. Utilise grep avant de lire. Lis par plages de lignes.
