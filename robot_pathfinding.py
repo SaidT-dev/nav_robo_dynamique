@@ -1,13 +1,6 @@
-"""Ancien point d'entrée, conservé jusqu'à la création de main.py.
+"""Ancien point d'entrée : délègue à `main.py`."""
 
-L'interface est désormais dans `ui.py`.
-"""
-
-import tkinter as tk
-
-from ui import ModernPathfindingUI
+from main import main
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = ModernPathfindingUI(root)
-    root.mainloop()
+    main()
