@@ -28,6 +28,7 @@ from config import (
 )
 from model import create_grid
 from pathfinding import run_astar
+from simulation import next_free_step, refreshed_path
 
 
 class ModernPathfindingUI:
@@ -384,6 +385,16 @@ class ModernPathfindingUI:
 
     self.draw_grid()
 
+  def _invalidate_path(self):
+    """Chemin périmé : aucun courant_path et aucune case PATH restante."""
+    self.current_path = []
+    self.path_length = 0
+    for r in range(ROWS):
+      for c in range(COLS):
+        if self.grid[r][c] == PATH:
+          self.grid[r][c] = EMPTY
+    self.update_metrics_display()
+
   def calculate_path(self):
     for r in range(ROWS):
       for c in range(COLS):
@@ -446,19 +457,33 @@ class ModernPathfindingUI:
       self.stop_robot()
       return
 
-    if not self.current_path:
-      path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
-      if path:
-        self.current_path = path
-        self.calc_time = elapsed
-        self.explored_nodes = explored
-        self.path_length = len(path)
-        self.update_metrics_display()
-      else:
+    path, elapsed, explored, replanned = refreshed_path(
+        self.grid, self.robot_pos, self.end, self.current_path
+    )
+    if replanned:
+      if not path:
+        self._invalidate_path()
         self.stop_robot()
+        self.draw_grid()
         return
+      self.current_path = path
+      self.calc_time = elapsed
+      self.explored_nodes = explored
+      self.path_length = len(path)
+      for r in range(ROWS):
+        for c in range(COLS):
+          if self.grid[r][c] == PATH:
+            self.grid[r][c] = EMPTY
+      for r, c in path:
+        if (r, c) != self.end and (r, c) != self.robot_pos:
+          self.grid[r][c] = PATH
+      self.update_metrics_display()
 
-    next_step = self.current_path.pop(0)
+    next_step = next_free_step(self.grid, self.current_path)
+    if next_step is None:
+      self.stop_robot()
+      return
+    self.current_path.pop(0)
 
     old_r, old_c = self.robot_pos
     if (old_r, old_c) != self.start:
@@ -488,7 +513,9 @@ class ModernPathfindingUI:
           self.grid[r][c] = PATH
       self.draw_grid()
     else:
-      self.path_length = 0
+      self._invalidate_path()
+      self.stop_robot()
+      self.draw_grid()
 
     self.update_metrics_display()
 

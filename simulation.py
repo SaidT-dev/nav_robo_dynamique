@@ -1,0 +1,44 @@
+"""Décisions pures du robot dynamique : aucun import tkinter.
+
+Le module ne modifie jamais la grille : il répond à des questions sur son
+état, ce qui rend la logique testable sans interface.
+"""
+
+from config import OBSTACLE
+from pathfinding import run_astar
+
+
+def is_free(grid, cell):
+  """True si la case n'est pas un obstacle."""
+  r, c = cell
+  return grid[r][c] != OBSTACLE
+
+
+def path_is_clear(grid, path):
+  """True si toutes les cases du chemin sont encore libres."""
+  return all(is_free(grid, cell) for cell in path)
+
+
+def next_free_step(grid, path):
+  """Case suivante si elle est libre, sinon None (chemin inutilisable)."""
+  if not path:
+    return None
+  return path[0] if is_free(grid, path[0]) else None
+
+
+def refreshed_path(grid, robot_pos, end, path):
+  """Chemin utilisable maintenant, et faut-il le remettre à jour ?
+
+  Si `path` est encore praticable, il est renvoyé tel quel (replanned=False).
+  Sinon A* recalcule depuis `robot_pos` ; en cas d'échec le chemin périmé est
+  invalidé et la liste vide est renvoyée (replanned=True).
+
+  Retourne (chemin, durée_ms, nœuds_explorés, replanned).
+  """
+  if path and path_is_clear(grid, path):
+    return list(path), 0.0, 0, False
+
+  fresh, elapsed, explored = run_astar(grid, robot_pos, end)
+  if fresh:
+    return list(fresh), elapsed, explored, True
+  return [], elapsed, explored, True
