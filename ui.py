@@ -32,6 +32,7 @@ from model import create_grid
 from pathfinding import run_astar
 from simulation import (
     next_free_step,
+    path_matches,
     path_pixels,
     refreshed_path,
 )
@@ -437,6 +438,8 @@ class ModernPathfindingUI:
         self.robot_pos = (r, c)
         self.grid[r][c] = START
         changed.update({old_cell, (r, c)})
+        if not path_matches(self.current_path, self.robot_pos, self.end):
+          self._invalidate_path()
     elif self.mode == "end":
       if self.grid[r][c] != START and not self.is_moving:
         old_cell = self.end
@@ -444,6 +447,8 @@ class ModernPathfindingUI:
         self.end = (r, c)
         self.grid[r][c] = END
         changed.update({old_cell, (r, c)})
+        if not path_matches(self.current_path, self.robot_pos, self.end):
+          self._invalidate_path()
 
     for cr, cc in changed:
       self.update_cell(cr, cc)

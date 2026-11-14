@@ -1,4 +1,4 @@
-"""Tests sans tkinter de la logique dynamique (F-001, F-004, F-005)."""
+"""Tests sans tkinter de la logique dynamique (F-001, F-004, F-005, F-008)."""
 
 import sys
 from pathlib import Path
@@ -11,6 +11,7 @@ from simulation import (
     is_free,
     next_free_step,
     path_is_clear,
+    path_matches,
     path_pixels,
     refreshed_path,
 )
@@ -41,6 +42,20 @@ def test_f001_chemin_en_coordonnees_pixels():
   assert path_pixels([(2, 2), (2, 3)], (2, 2), 10) == path_pixels(
       [(2, 3)], (2, 2), 10
   )
+
+
+def test_f008_deplacement_depart_ou_arrivee_invalide_le_chemin():
+  path = [(2, 1), (2, 2), (2, 3)]
+  assert path_matches(path, (2, 0), (2, 3))
+
+  # Départ déplacé : le chemin ne part plus du robot.
+  assert not path_matches(path, (5, 5), (2, 3))
+
+  # Arrivée déplacée : le chemin ne finit plus sur la destination.
+  assert not path_matches(path, (2, 0), (9, 9))
+
+  # Chemin vide : rien à afficher.
+  assert not path_matches([], (2, 0), (2, 3))
 
 
 def test_is_free():

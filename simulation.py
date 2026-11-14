@@ -42,6 +42,15 @@ def path_pixels(path, robot_pos, cell_size):
   return [(c * cell_size + half, r * cell_size + half) for r, c in cells]
 
 
+def path_matches(path, robot_pos, end):
+  """True si le chemin part d'une case voisine du robot et finit sur l'arrivée."""
+  if not path:
+    return False
+  dr = abs(path[0][0] - robot_pos[0])
+  dc = abs(path[0][1] - robot_pos[1])
+  return dr + dc == 1 and path[-1] == end
+
+
 def refreshed_path(grid, robot_pos, end, path):
   """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 
