@@ -35,11 +35,15 @@ def run_astar(grid, start_node, end_node):
     open_set = [(heuristic(start_node, end_node), 0, start_node)]
     came_from = {}
     g_score = {start_node: 0}
+    closed = set()
 
     while open_set:
         _f, g, current = heapq.heappop(open_set)
+        if current in closed:
+            continue  # déjà développé une fois
         if g > g_score.get(current, float("inf")):
             continue  # doublon obsolète : une meilleure clé est dans le tas
+        closed.add(current)
         explored_count += 1
 
         if current == end_node:
@@ -51,6 +55,8 @@ def run_astar(grid, start_node, end_node):
             if not in_bounds(nr, nc, rows, cols):
                 continue
             if grid[nr][nc] == OBSTACLE:
+                continue
+            if neighbor in closed:
                 continue
             tentative_g = g + 1
             if tentative_g < g_score.get(neighbor, float("inf")):
