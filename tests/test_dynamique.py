@@ -1,4 +1,4 @@
-"""Tests de la logique dynamique (F-004, F-005), sans tkinter."""
+"""Tests sans tkinter de la logique dynamique (F-001, F-004, F-005)."""
 
 import sys
 from pathlib import Path
@@ -11,6 +11,7 @@ from simulation import (
     is_free,
     next_free_step,
     path_is_clear,
+    path_pixels,
     refreshed_path,
 )
 
@@ -22,6 +23,24 @@ def make_grid(obstacles=(), start=(0, 0), end=(0, 5)):
   grid[start[0]][start[1]] = START
   grid[end[0]][end[1]] = END
   return grid
+
+
+def test_f001_chemin_en_coordonnees_pixels():
+  # Le tracé commence au centre du robot puis suit les centres des cases.
+  points = path_pixels([(2, 3), (2, 4)], (2, 2), 10)
+  assert points == [(25.0, 25.0), (35.0, 25.0), (45.0, 25.0)]
+
+  # Aucun chemin : aucun point, donc la ligne peut être masquée.
+  assert path_pixels([], (2, 2), 10) == []
+
+  # La ligne raccourcit quand le robot avance.
+  assert len(path_pixels([(2, 3), (2, 4)], (2, 2), 10)) == 3
+  assert len(path_pixels([(2, 4)], (2, 3), 10)) == 2
+
+  # Une case égale à la position du robot ne crée pas de segment nul.
+  assert path_pixels([(2, 2), (2, 3)], (2, 2), 10) == path_pixels(
+      [(2, 3)], (2, 2), 10
+  )
 
 
 def test_is_free():

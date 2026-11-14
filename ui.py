@@ -30,7 +30,11 @@ from config import (
 )
 from model import create_grid
 from pathfinding import run_astar
-from simulation import next_free_step, refreshed_path
+from simulation import (
+    next_free_step,
+    path_pixels,
+    refreshed_path,
+)
 
 # Chrome de la fenêtre : panneau latéral et en-tête (pixels).
 SIDEBAR_WIDTH = 340
@@ -53,7 +57,7 @@ def cell_style(value):
   if value == END:
     return COLOR_END, "🎯"
   if value == PATH:
-    return COLOR_PATH, ""
+    return COLOR_EMPTY_CELL, ""  # le chemin est porté par la ligne (F-001)
   if value == ROBOT:
     return COLOR_ROBOT, "🤖"
   return COLOR_EMPTY_CELL, ""
@@ -355,6 +359,19 @@ class ModernPathfindingUI:
             text="",
             font=font,
         )
+    # UNE seule ligne, mise à jour avec coords() à chaque pas (F-001).
+    self.path_line = self.canvas.create_line(
+        0,
+        0,
+        0,
+        0,
+        fill=COLOR_PATH,
+        width=max(2, self.cell_size // 2),
+        smooth=False,
+        capstyle=tk.ROUND,
+        joinstyle=tk.ROUND,
+        state="hidden",
+    )
     self.draw_grid()
 
   def update_cell(self, r, c):
@@ -365,6 +382,9 @@ class ModernPathfindingUI:
     color, symbol = cell_style(value)
     self.canvas.itemconfig(self.cell_items[(r, c)], fill=color)
     self.canvas.itemconfig(self.cell_texts[(r, c)], text=symbol)
+    if symbol:
+      # Les marqueurs restent au-dessus de la ligne du chemin.
+      self.canvas.tag_raise(self.cell_texts[(r, c)])
     self.view[(r, c)] = value
 
   def draw_grid(self):
@@ -437,7 +457,7 @@ class ModernPathfindingUI:
     self.path_cells = set()
 
   def _show_path(self, path):
-    """Affiche les cases PATH du nouveau chemin (les autres sont effacées)."""
+    """Mémorise les cases PATH du nouveau chemin (non colorées à l'écran)."""
     self._clear_path_cells()
     cells = set()
     for r, c in path or []:
@@ -446,12 +466,24 @@ class ModernPathfindingUI:
         cells.add((r, c))
         self.update_cell(r, c)
     self.path_cells = cells
+    self._update_path_line()
+
+  def _update_path_line(self):
+    """Met à jour l'unique ligne du chemin, ou la masque s'il est vide."""
+    points = path_pixels(self.current_path, self.robot_pos, self.cell_size)
+    if not points:
+      self.canvas.itemconfig(self.path_line, state="hidden")
+      return
+    flat = [value for point in points for value in point]
+    self.canvas.coords(self.path_line, *flat)
+    self.canvas.itemconfig(self.path_line, state="normal")
 
   def _invalidate_path(self):
-    """Chemin périmé : aucun courant_path et aucune case PATH restante."""
+    """Chemin périmé : aucun courant_path, aucune case PATH, ligne masquée."""
     self.current_path = []
     self.path_length = 0
     self._clear_path_cells()
+    self._update_path_line()
     self.update_metrics_display()
 
   def calculate_path(self):
@@ -544,6 +576,7 @@ class ModernPathfindingUI:
     if self.robot_pos != self.end:
       self.grid[self.robot_pos[0]][self.robot_pos[1]] = ROBOT
       self.update_cell(*self.robot_pos)
+    self._update_path_line()
 
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
@@ -577,3 +610,4 @@ class ModernPathfindingUI:
     self.grid[self.start[0]][self.start[1]] = START
     self.grid[self.end[0]][self.end[1]] = END
     self.draw_grid()
+    self._update_path_line()

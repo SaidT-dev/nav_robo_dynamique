@@ -26,6 +26,22 @@ def next_free_step(grid, path):
   return path[0] if is_free(grid, path[0]) else None
 
 
+def path_pixels(path, robot_pos, cell_size):
+  """Points pixels de la ligne : centre du robot puis centres des cases.
+
+  Retourne une liste vide si le chemin est vide, ce qui permet de masquer
+  la ligne sans la recréer.
+  """
+  if not path:
+    return []
+  cells = [robot_pos]
+  for cell in path:
+    if cell != cells[-1]:
+      cells.append(cell)
+  half = cell_size / 2
+  return [(c * cell_size + half, r * cell_size + half) for r, c in cells]
+
+
 def refreshed_path(grid, robot_pos, end, path):
   """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 
