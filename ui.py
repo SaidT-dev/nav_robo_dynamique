@@ -37,6 +37,7 @@ from config import (
 from model import create_grid
 from pathfinding import run_astar
 from simulation import (
+    disappearance_needs_replan,
     next_free_step,
     no_path_message,
     path_matches,
@@ -555,13 +556,19 @@ class ModernPathfindingUI:
     return True
 
   def _after_obstacle_change(self, blocked_cells, freed_cells):
-    """Invalide ou recalcule une seule fois après un lot de changements."""
+    """Invalide ou recalcule une seule fois après un lot de changements.
+
+    F-004/F-005 : un obstacle posé sur le chemin l'invalide (à l'arrêt) ou le
+    fait recalculer (en marche). F-007 : une disparition ne déclenche un A*
+    que si `disappearance_needs_replan` prouve un raccourci possible.
+    """
     blocked_path = any(cell in self.current_path for cell in blocked_cells)
-    if not blocked_path:
-      return
-    if self.is_moving:
+    shortcut = disappearance_needs_replan(
+        self.current_path, self.robot_pos, freed_cells
+    )
+    if shortcut or (blocked_path and self.is_moving):
       self.recalculate_dynamic_path()
-    else:
+    elif blocked_path:
       self._invalidate_path()
 
   def set_mode(self, mode):
@@ -665,7 +672,9 @@ class ModernPathfindingUI:
         if self._apply_obstacle_change(cell, not was_obstacle):
           changed.add((r, c))
           # Même chemin que les ticks aléatoires : invalidation ou recalcul.
-          if not was_obstacle:
+          if was_obstacle:
+            self._after_obstacle_change(set(), {(r, c)})
+          else:
             self._after_obstacle_change({(r, c)}, set())
 
     elif self.mode == "start":

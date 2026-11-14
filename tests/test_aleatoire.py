@@ -8,7 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from config import EMPTY, END, OBSTACLE, PATH, RANDOM_OBSTACLE_DENSITY, START
+from pathfinding import run_astar
 from simulation import (
+    disappearance_needs_replan,
+    next_free_step,
+    path_is_clear,
     random_obstacle_changes,
     random_obstacle_field,
 )
@@ -106,6 +110,107 @@ def test_f006_taux_zero_aucun_changement():
     blocks, frees = random_obstacle_changes(grid, (0, 0), (0, 11), rng, 0)
     assert blocks == []
     assert frees == []
+
+
+def test_f007_recalcul_seulement_si_raccourci():
+  # Détour autour de (1, 2) : le débloquer relie le robot à (2, 2) en 2 pas
+  # au lieu de 6, donc un recalcul est utile.
+  robot_pos = (0, 2)
+  detour = [(0, 3), (0, 4), (1, 4), (2, 4), (2, 3), (2, 2)]
+  assert disappearance_needs_replan(detour, robot_pos, [(1, 2)])
+
+  # Case débloquée loin du chemin : aucun recalcul.
+  assert not disappearance_needs_replan(detour, robot_pos, [(9, 9)])
+
+  # Un seul voisin sur le chemin : aucun recalcul (il faut une entrée et une
+  # sortie).
+  assert not disappearance_needs_replan(detour, robot_pos, [(0, 5)])
+
+  # Gain nul : passer par la case coûte autant que le chemin actuel.
+  short = [(1, 0), (1, 1)]
+  assert not disappearance_needs_replan(short, (0, 0), [(0, 1)])
+  # ... alors qu'un écart de 3 pas ou plus laisse un gain d'au moins 1.
+  longer = [(1, 0), (2, 0), (1, 1)]
+  assert disappearance_needs_replan(longer, (0, 0), [(0, 1)])
+
+  # Aucun chemin : rien à raccourcir.
+  assert not disappearance_needs_replan([], robot_pos, [(1, 2)])
+  assert not disappearance_needs_replan(detour, robot_pos, [])
+
+
+def plan(grid, robot_pos, end):
+  """Chemin complet ou None si A* échoue."""
+  fresh = run_astar(grid, robot_pos, end, 1000)[0]
+  return None if fresh is None else list(fresh)
+
+
+def test_robustesse_200_ticks_obstacles_aleatoires():
+  rows = cols = 100
+  grid = [[EMPTY for _ in range(cols)] for _ in range(rows)]
+  robot_pos = (2, 2)
+  end = (52, 52)  # 100 pas : tient dans les 200 ticks.
+  rng = random.Random(20261114)
+  path = []
+  replans = 0
+  no_path = False
+  moves = 0
+
+  # Même champ initial que l'interface (10 %), avec la même graine.
+  for r, c in random_obstacle_field(
+      grid, robot_pos, end, rng, RANDOM_OBSTACLE_DENSITY
+  ):
+    grid[r][c] = OBSTACLE
+
+  for _ in range(200):
+    if robot_pos == end:
+      break
+
+    blocks, frees = random_obstacle_changes(grid, robot_pos, end, rng, 2)
+    for r, c in frees:
+      grid[r][c] = EMPTY
+    shortcut = disappearance_needs_replan(path, robot_pos, frees)
+    for r, c in blocks:
+      grid[r][c] = OBSTACLE
+
+    blocked = any(cell in path for cell in blocks)
+    if shortcut or blocked or not path or not path_is_clear(grid, path):
+      fresh = plan(grid, robot_pos, end)
+      replans += 1
+      if fresh is None:
+        path = []
+        no_path = True
+        break
+      path = fresh
+
+    step = next_free_step(grid, path)
+    if step is None:
+      fresh = plan(grid, robot_pos, end)
+      replans += 1
+      if fresh is None:
+        path = []
+        no_path = True
+        break
+      path = fresh
+      step = next_free_step(grid, path)
+      if step is None:
+        no_path = True
+        break
+
+    assert grid[step[0]][step[1]] != OBSTACLE, "le robot ne traverse pas d'obstacle"
+    robot_pos = step
+    if path:
+      path.pop(0)
+    moves += 1
+
+  # Issue toujours définie : arrivée ou message « aucun chemin ».
+  assert robot_pos == end or no_path
+  assert robot_pos != end or not no_path
+  assert moves > 0
+  print(
+      f"     F-006 : {moves} pas, {replans} recalculs, "
+      f"arrivée={'oui' if robot_pos == end else 'non'}, "
+      f"aucun_chemin={no_path}"
+  )
 
 
 if __name__ == "__main__":

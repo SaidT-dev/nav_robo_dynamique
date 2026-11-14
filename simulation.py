@@ -7,6 +7,10 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS
 from pathfinding import run_astar
 
+# Voisins orthogonaux : mêmes directions que model.neighbors, sans import
+# circulaire (model ne dépend pas de simulation).
+_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
 
 def is_free(grid, cell):
   """True si la case n'est pas un obstacle."""
@@ -110,6 +114,33 @@ def random_obstacle_field(grid, robot_pos, end, rng, density):
       if value in (EMPTY, PATH) and rng.random() < density:
         cells.append((r, c))
   return cells
+
+
+def disappearance_needs_replan(current_path, robot_pos, freed_cells):
+  """True si libérer ces cases peut raccourcir le chemin courant (F-007).
+
+  Une case libérée ne sert de raccourci que si elle touche deux cases du
+  chemin (robot compris), séparées par au moins 3 pas : passer par elle coûte
+  2 pas, donc le gain est positif seulement si le détour actuel est plus long.
+  Coût : O(nombre de cases libérées), sans A*. Si False, le chemin reste
+  valide et optimal : inutile de le recalculer.
+  """
+  if not current_path or not freed_cells:
+    return False
+
+  positions = [tuple(robot_pos)] + [tuple(cell) for cell in current_path]
+  index = {cell: i for i, cell in enumerate(positions)}
+
+  for cell in freed_cells:
+    r, c = cell
+    hits = [
+        index[(r + dr, c + dc)]
+        for dr, dc in _STEPS
+        if (r + dr, c + dc) in index
+    ]
+    if len(hits) >= 2 and max(hits) - min(hits) >= 3:
+      return True
+  return False
 
 
 def refreshed_path(grid, robot_pos, end, path, time_limit_ms=TIME_LIMIT_MS):
