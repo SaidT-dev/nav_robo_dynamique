@@ -1,5 +1,6 @@
 """Interface Tk : fenêtre, canvas, boutons, événements, dessin, animation."""
 
+import random
 import tkinter as tk
 from tkinter import ttk
 
@@ -22,6 +23,10 @@ from config import (
     END_CELL,
     OBSTACLE,
     PATH,
+    RANDOM_OBSTACLE_DENSITY,
+    RANDOM_OBSTACLE_RATE,
+    RANDOM_OBSTACLE_SEED,
+    RANDOM_TICK_MS,
     ROBOT,
     ROWS,
     START,
@@ -36,6 +41,8 @@ from simulation import (
     no_path_message,
     path_matches,
     path_pixels,
+    random_obstacle_changes,
+    random_obstacle_field,
     refreshed_path,
     timeout_message,
 )
@@ -102,6 +109,13 @@ class ModernPathfindingUI:
     self.speed_ms = 200  # Vitesse initiale du robot
     self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
     self.timed_out = False
+
+    # Obstacles aléatoires (F-006) : graine connue, donc démo reproductible.
+    self.random_enabled = tk.BooleanVar(value=False)
+    self.random_seed_var = tk.StringVar(value=str(RANDOM_OBSTACLE_SEED))
+    self.random_rate = RANDOM_OBSTACLE_RATE
+    self.random_rng = random.Random(RANDOM_OBSTACLE_SEED)
+    self.random_tick_id = None
 
     # Métriques
     self.calc_time = 0.0
@@ -278,6 +292,86 @@ class ModernPathfindingUI:
     self.limit_slider.set(TIME_LIMIT_MS)
     self.limit_slider.pack(side=tk.RIGHT)
 
+    # Obstacles aléatoires (F-006) : cadence indépendante, graine reproductible.
+    random_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
+    random_frame.pack(fill=tk.X, pady=(5, 0))
+
+    self.chk_random = tk.Checkbutton(
+        random_frame,
+        text="🎲 Obstacles aléatoires",
+        variable=self.random_enabled,
+        command=self.toggle_random_obstacles,
+        font=("Segoe UI", 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_PANEL_BG,
+        selectcolor=COLOR_CARD_BG,
+        activebackground=COLOR_PANEL_BG,
+        activeforeground=COLOR_TEXT,
+        anchor="w",
+    )
+    self.chk_random.pack(fill=tk.X)
+
+    rate_frame = tk.Frame(random_frame, bg=COLOR_PANEL_BG)
+    rate_frame.pack(fill=tk.X)
+    tk.Label(
+        rate_frame,
+        text="Cases modifiées / tick :",
+        font=("Segoe UI", 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_PANEL_BG,
+    ).pack(side=tk.LEFT)
+
+    self.rate_slider = tk.Scale(
+        rate_frame,
+        from_=0,
+        to=10,
+        orient=tk.HORIZONTAL,
+        bg=COLOR_PANEL_BG,
+        fg=COLOR_TEXT,
+        highlightthickness=0,
+        troughcolor=COLOR_CARD_BG,
+        activebackground=COLOR_ROBOT,
+        length=90,
+        command=self.update_random_rate,
+    )
+    self.rate_slider.set(RANDOM_OBSTACLE_RATE)
+    self.rate_slider.pack(side=tk.RIGHT)
+
+    seed_frame = tk.Frame(random_frame, bg=COLOR_PANEL_BG)
+    seed_frame.pack(fill=tk.X)
+    tk.Label(
+        seed_frame,
+        text="Graine :",
+        font=("Segoe UI", 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_PANEL_BG,
+    ).pack(side=tk.LEFT)
+
+    self.seed_entry = tk.Entry(
+        seed_frame,
+        textvariable=self.random_seed_var,
+        width=12,
+        bg=COLOR_CARD_BG,
+        fg=COLOR_TEXT,
+        insertbackground=COLOR_TEXT,
+        relief=tk.FLAT,
+        justify=tk.RIGHT,
+    )
+    self.seed_entry.pack(side=tk.LEFT, padx=5)
+    self.seed_entry.bind("<Return>", lambda _event: self.apply_random_seed())
+
+    tk.Button(
+        seed_frame,
+        text="↺",
+        font=("Segoe UI", 9, "bold"),
+        bg=COLOR_CARD_BG,
+        fg=COLOR_TEXT,
+        relief=tk.FLAT,
+        cursor="hand2",
+        command=self.apply_random_seed,
+    ).pack(side=tk.RIGHT, ipadx=4)
+
+
     # Section Métriques & Statistiques
     tk.Label(
         sidebar,
@@ -383,6 +477,93 @@ class ModernPathfindingUI:
     """Curseur « limite de calcul » : lue au prochain appel d'A*."""
     self.time_limit_ms = max(0, int(float(val)))
 
+  def update_random_rate(self, val):
+    """Cases modifiées par tick d'obstacles aléatoires (0 = arrêt des tirages)."""
+    self.random_rate = max(0, int(float(val)))
+
+  def apply_random_seed(self):
+    """Relit la graine et repart du début de la suite (démo reproductible)."""
+    try:
+      seed = int(self.random_seed_var.get())
+    except ValueError:
+      seed = RANDOM_OBSTACLE_SEED
+      self.random_seed_var.set(str(seed))
+    self.random_rng = random.Random(seed)
+
+  def toggle_random_obstacles(self):
+    """Active ou coupe la cadence indépendante des obstacles aléatoires."""
+    if self.random_tick_id:
+      self.root.after_cancel(self.random_tick_id)
+      self.random_tick_id = None
+    if self.random_enabled.get():
+      self.apply_random_seed()
+      self._seed_random_obstacles()
+      self._random_obstacle_tick()
+
+  def _seed_random_obstacles(self):
+    """Première activation sur une grille vide : champ aléatoire de 10 %.
+
+    Ne fait rien si des obstacles existent déjà : les dessins manuels sont
+    conservés. La graine déjà appliquée rend le champ reproductible.
+    """
+    if any(OBSTACLE in row for row in self.grid):
+      return
+    cells = random_obstacle_field(
+        self.grid,
+        self.robot_pos,
+        self.end,
+        self.random_rng,
+        RANDOM_OBSTACLE_DENSITY,
+    )
+    for cell in cells:
+      self._apply_obstacle_change(cell, True)
+    self._after_obstacle_change(set(cells), set())
+
+  def _random_obstacle_tick(self):
+    """Un tick : libère, bloque, puis invalide ou recalcule si nécessaire."""
+    self.random_tick_id = None
+    if not self.random_enabled.get():
+      return
+
+    to_block, to_free = random_obstacle_changes(
+        self.grid,
+        self.robot_pos,
+        self.end,
+        self.random_rng,
+        self.random_rate,
+    )
+    freed = {cell for cell in to_free if self._apply_obstacle_change(cell, False)}
+    blocked = {cell for cell in to_block if self._apply_obstacle_change(cell, True)}
+    self._after_obstacle_change(blocked, freed)
+
+    self.random_tick_id = self.root.after(
+        RANDOM_TICK_MS, self._random_obstacle_tick
+    )
+
+  def _apply_obstacle_change(self, cell, blocked):
+    """Écrit une case obstacle/libre et met à jour le canvas (une case)."""
+    r, c = cell
+    if cell in (self.start, self.end, self.robot_pos):
+      return False
+    value = OBSTACLE if blocked else EMPTY
+    if self.grid[r][c] == value:
+      return False
+    if self.grid[r][c] not in (EMPTY, OBSTACLE, PATH):
+      return False
+    self.grid[r][c] = value
+    self.update_cell(r, c)
+    return True
+
+  def _after_obstacle_change(self, blocked_cells, freed_cells):
+    """Invalide ou recalcule une seule fois après un lot de changements."""
+    blocked_path = any(cell in self.current_path for cell in blocked_cells)
+    if not blocked_path:
+      return
+    if self.is_moving:
+      self.recalculate_dynamic_path()
+    else:
+      self._invalidate_path()
+
   def set_mode(self, mode):
     self.mode = mode
     # Mise à jour visuelle des boutons de mode
@@ -480,15 +661,12 @@ class ModernPathfindingUI:
           and (r, c) != self.end
           and (r, c) != self.robot_pos
       ):
-        self.grid[r][c] = OBSTACLE if self.grid[r][c] != OBSTACLE else EMPTY
-        changed.add((r, c))
-
-        # Temps réel : un obstacle posé sur le chemin l'invalide ou le recalcule
-        if (r, c) in self.current_path:
-          if self.is_moving:
-            self.recalculate_dynamic_path()
-          else:
-            self._invalidate_path()
+        was_obstacle = self.grid[r][c] == OBSTACLE
+        if self._apply_obstacle_change(cell, not was_obstacle):
+          changed.add((r, c))
+          # Même chemin que les ticks aléatoires : invalidation ou recalcul.
+          if not was_obstacle:
+            self._after_obstacle_change({(r, c)}, set())
 
     elif self.mode == "start":
       if self.grid[r][c] != END and not self.is_moving:
@@ -700,6 +878,7 @@ class ModernPathfindingUI:
 
   def reset_grid(self):
     self.stop_robot()
+    self.apply_random_seed()
     self.grid = create_grid()
     self.start = START_CELL
     self.end = END_CELL
@@ -716,3 +895,5 @@ class ModernPathfindingUI:
     self.draw_grid()
     self._update_path_line()
     self.lbl_status.config(text=" ")
+    if self.random_enabled.get():
+      self._seed_random_obstacles()

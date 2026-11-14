@@ -7,6 +7,13 @@ END_CELL = (ROWS - 3, COLS - 3)
 # Borne de calcul par défaut d'A*, en millisecondes (F-003).
 TIME_LIMIT_MS = 100
 
+# Obstacles aléatoires (F-006) : densité initiale, cases tirées par tick, graine
+# et cadence indépendante de l'animation.
+RANDOM_OBSTACLE_DENSITY = 0.10
+RANDOM_OBSTACLE_RATE = 2
+RANDOM_OBSTACLE_SEED = 20261114
+RANDOM_TICK_MS = 300
+
 # Taille de case : la grille doit tenir à l'écran, sans devenir illisible.
 MIN_CELL_SIZE = 4
 CANVAS_MAX_WIDTH = 760

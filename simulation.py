@@ -4,7 +4,7 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 état, ce qui rend la logique testable sans interface.
 """
 
-from config import OBSTACLE, TIME_LIMIT_MS
+from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS
 from pathfinding import run_astar
 
 
@@ -63,6 +63,53 @@ def timeout_message(timed_out):
   if timed_out:
     return "⏱ Temps de calcul dépassé"
   return ""
+
+
+def random_obstacle_changes(grid, robot_pos, end, rng, rate):
+  """Changements d'un tick d'obstacles aléatoires (F-006), sans Tk.
+
+  `rate` est le nombre de cases tirées par catégorie et par tick. Retourne
+  `(cases à bloquer, cases à libérer)` : `rate` cases libres deviennent des
+  obstacles et `rate` obstacles redeviennent libres. Le robot et l'arrivée ne
+  sont jamais choisis. Tous les tirages passent par `rng`, donc une même
+  graine (`random.Random(graine)`) produit la même suite de changements.
+  """
+  count = int(rate)
+  if count <= 0:
+    return [], []
+
+  free_cells = []
+  blocked_cells = []
+  for r, row in enumerate(grid):
+    for c, value in enumerate(row):
+      if (r, c) == tuple(robot_pos) or (r, c) == tuple(end):
+        continue
+      if value in (EMPTY, PATH):
+        free_cells.append((r, c))
+      elif value == OBSTACLE:
+        blocked_cells.append((r, c))
+
+  to_block = rng.sample(free_cells, min(count, len(free_cells)))
+  to_free = rng.sample(blocked_cells, min(count, len(blocked_cells)))
+  return to_block, to_free
+
+
+def random_obstacle_field(grid, robot_pos, end, rng, density):
+  """Cases à bloquer pour un champ d'obstacles aléatoire (F-006).
+
+  Chaque case libre est bloquée avec la probabilité `density`, sauf le robot et
+  l'arrivée. Une même graine produit exactement le même champ.
+  """
+  cells = []
+  if density <= 0:
+    return cells
+  for r, row in enumerate(grid):
+    for c, value in enumerate(row):
+      if (r, c) == tuple(robot_pos) or (r, c) == tuple(end):
+        continue
+      if value in (EMPTY, PATH) and rng.random() < density:
+        cells.append((r, c))
+  return cells
 
 
 def refreshed_path(grid, robot_pos, end, path, time_limit_ms=TIME_LIMIT_MS):
