@@ -22,6 +22,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`) ; appelé par `ui.py`.
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
 - `tests/test_dynamique.py` : tests F-004/F-005 sans tkinter (recalcul échoué, obstacle à l'arrêt, cas limites).
+- `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 
 # Règles de travail pour l'agent

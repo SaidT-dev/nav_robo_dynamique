@@ -16,6 +16,7 @@ def heuristic(a, b):
 
 
 def run_astar(grid, start_node, end_node):
+    rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
     explored_count = 0
 
@@ -40,7 +41,7 @@ def run_astar(grid, start_node, end_node):
 
         r, c = current
         for nr, nc in neighbors(r, c):
-            if in_bounds(nr, nc):
+            if in_bounds(nr, nc, rows, cols):
                 if grid[nr][nc] == OBSTACLE:
                     continue
                 tentative_g = g_score[current] + 1
