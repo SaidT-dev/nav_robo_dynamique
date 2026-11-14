@@ -36,7 +36,7 @@ def test_f028_chemin_jusqu_au_bord_grille_plus_grande():
   # 30x25 : la dernière ligne et la dernière colonne sont hors des 20x20
   # globaux ; A* doit pourtant atteindre l'arrivée posée sur le bord.
   grid = make_grid(30, 25, obstacles=[(10, 10), (10, 11)], end=(29, 24))
-  path, _elapsed, _explored = run_astar(grid, (0, 0), (29, 24))
+  path, _elapsed, _explored, _timed_out = run_astar(grid, (0, 0), (29, 24))
   assert path is not None
   assert path[-1] == (29, 24)
   assert len(path) == 29 + 24
@@ -47,7 +47,7 @@ def test_f028_chemin_jusqu_au_bord_grille_plus_grande():
 def test_f028_grille_plus_petite_que_les_globales():
   # 15x12 : borner avec ROWS/COLS globaux lirait grid[15..19].
   grid = make_grid(15, 12)
-  path, _elapsed, _explored = run_astar(grid, (0, 0), (14, 11))
+  path, _elapsed, _explored, _timed_out = run_astar(grid, (0, 0), (14, 11))
   assert path is not None
   assert path[-1] == (14, 11)
   assert len(path) == 14 + 11
@@ -57,7 +57,7 @@ def test_f028_obstacle_hors_grille_ignore():
   # Une grille 5x5 avec obstacle sur la ligne 4 : le chemin doit rester court
   # et ne jamais indexer au-delà de la grille.
   grid = make_grid(5, 5, obstacles=[(2, 2)])
-  path, _elapsed, _explored = run_astar(grid, (0, 0), (4, 4))
+  path, _elapsed, _explored, _timed_out = run_astar(grid, (0, 0), (4, 4))
   assert path is not None
   assert path[-1] == (4, 4)
   assert len(path) == 8
@@ -90,7 +90,7 @@ def test_f002_astar_sur_100x100():
       obstacles=[(r, 50) for r in range(100) if r != 20],
       end=(99, 99),
   )
-  path, _elapsed, _explored = run_astar(grid, (0, 0), (99, 99))
+  path, _elapsed, _explored, _timed_out = run_astar(grid, (0, 0), (99, 99))
   assert path is not None
   assert path[-1] == (99, 99)
   assert (20, 50) in path

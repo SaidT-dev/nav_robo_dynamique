@@ -119,7 +119,9 @@ def run_current(grid, start, end):
         app.grid = grid
         path, _elapsed, explored = app.run_astar(start, end)
     else:
-        path, _elapsed, explored = pathfinding.run_astar(grid, start, end)
+        path, _elapsed, explored, _timed_out = pathfinding.run_astar(
+            grid, start, end
+        )
     return path, explored
 
 

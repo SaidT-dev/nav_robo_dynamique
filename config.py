@@ -4,6 +4,9 @@ ROWS, COLS = 100, 100
 START_CELL = (2, 2)
 END_CELL = (ROWS - 3, COLS - 3)
 
+# Borne de calcul par défaut d'A*, en millisecondes (F-003).
+TIME_LIMIT_MS = 100
+
 # Taille de case : la grille doit tenir à l'écran, sans devenir illisible.
 MIN_CELL_SIZE = 4
 CANVAS_MAX_WIDTH = 760

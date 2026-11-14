@@ -4,7 +4,7 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 état, ce qui rend la logique testable sans interface.
 """
 
-from config import OBSTACLE
+from config import OBSTACLE, TIME_LIMIT_MS
 from pathfinding import run_astar
 
 
@@ -58,19 +58,28 @@ def no_path_message(path):
   return "⚠️ Aucun chemin : destination inaccessible"
 
 
-def refreshed_path(grid, robot_pos, end, path):
+def timeout_message(timed_out):
+  """Indicateur affiché quand la limite de calcul est dépassée."""
+  if timed_out:
+    return "⏱ Temps de calcul dépassé"
+  return ""
+
+
+def refreshed_path(grid, robot_pos, end, path, time_limit_ms=TIME_LIMIT_MS):
   """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 
   Si `path` est encore praticable, il est renvoyé tel quel (replanned=False).
   Sinon A* recalcule depuis `robot_pos` ; en cas d'échec le chemin périmé est
   invalidé et la liste vide est renvoyée (replanned=True).
 
-  Retourne (chemin, durée_ms, nœuds_explorés, replanned).
+  Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned).
   """
   if path and path_is_clear(grid, path):
-    return list(path), 0.0, 0, False
+    return list(path), 0.0, 0, False, False
 
-  fresh, elapsed, explored = run_astar(grid, robot_pos, end)
+  fresh, elapsed, explored, timed_out = run_astar(
+      grid, robot_pos, end, time_limit_ms
+  )
   if fresh:
-    return list(fresh), elapsed, explored, True
-  return [], elapsed, explored, True
+    return list(fresh), elapsed, explored, timed_out, True
+  return [], elapsed, explored, timed_out, True

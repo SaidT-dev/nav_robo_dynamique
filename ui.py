@@ -26,6 +26,7 @@ from config import (
     ROWS,
     START,
     START_CELL,
+    TIME_LIMIT_MS,
     cell_size,
 )
 from model import create_grid
@@ -36,6 +37,7 @@ from simulation import (
     path_matches,
     path_pixels,
     refreshed_path,
+    timeout_message,
 )
 
 # Chrome de la fenêtre : panneau latéral et en-tête (pixels).
@@ -98,6 +100,8 @@ class ModernPathfindingUI:
     self.is_moving = False
     self.animation_id = None
     self.speed_ms = 200  # Vitesse initiale du robot
+    self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
+    self.timed_out = False
 
     # Métriques
     self.calc_time = 0.0
@@ -247,6 +251,33 @@ class ModernPathfindingUI:
     self.speed_slider.set(200)
     self.speed_slider.pack(side=tk.RIGHT)
 
+    # Limite de calcul A* (F-003), modifiable à tout moment.
+    limit_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
+    limit_frame.pack(fill=tk.X, pady=5)
+    tk.Label(
+        limit_frame,
+        text="Limite de calcul (ms) :",
+        font=("Segoe UI", 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_PANEL_BG,
+    ).pack(side=tk.LEFT)
+
+    self.limit_slider = tk.Scale(
+        limit_frame,
+        from_=0,
+        to=1000,
+        orient=tk.HORIZONTAL,
+        bg=COLOR_PANEL_BG,
+        fg=COLOR_TEXT,
+        highlightthickness=0,
+        troughcolor=COLOR_CARD_BG,
+        activebackground=COLOR_ROBOT,
+        length=140,
+        command=self.update_time_limit,
+    )
+    self.limit_slider.set(TIME_LIMIT_MS)
+    self.limit_slider.pack(side=tk.RIGHT)
+
     # Section Métriques & Statistiques
     tk.Label(
         sidebar,
@@ -268,6 +299,17 @@ class ModernPathfindingUI:
         anchor="w",
     )
     self.lbl_time.pack(fill=tk.X, pady=3)
+
+    # Indicateur F-003 : la dernière recherche a dépassé la limite.
+    self.lbl_timeout = tk.Label(
+        metrics_card,
+        text=" ",
+        font=("Segoe UI", 9, "bold"),
+        fg=COLOR_END,
+        bg=COLOR_CARD_BG,
+        anchor="w",
+    )
+    self.lbl_timeout.pack(fill=tk.X, pady=3)
 
     self.lbl_explored = tk.Label(
         metrics_card,
@@ -336,6 +378,10 @@ class ModernPathfindingUI:
   def update_speed(self, val):
     # Inverser la valeur : plus la valeur du slider est petite, plus c'est rapide
     self.speed_ms = 550 - int(val)
+
+  def update_time_limit(self, val):
+    """Curseur « limite de calcul » : lue au prochain appel d'A*."""
+    self.time_limit_ms = max(0, int(float(val)))
 
   def set_mode(self, mode):
     self.mode = mode
@@ -502,6 +548,11 @@ class ModernPathfindingUI:
     """Affiche « aucun chemin » uniquement après un calcul sans résultat."""
     self.lbl_status.config(text=no_path_message(path) or " ")
 
+  def _set_timed_out(self, timed_out):
+    """Indicateur « temps dépassé », sans popup bloquant."""
+    self.timed_out = timed_out
+    self.lbl_timeout.config(text=timeout_message(timed_out) or " ")
+
   def _invalidate_path(self):
     """Chemin périmé : aucun courant_path, aucune case PATH, ligne masquée."""
     self.current_path = []
@@ -509,12 +560,15 @@ class ModernPathfindingUI:
     self._clear_path_cells()
     self._update_path_line()
     self.lbl_status.config(text=" ")
+    self._set_timed_out(False)
     self.update_metrics_display()
 
   def calculate_path(self):
     self._clear_path_cells()
 
-    path, elapsed_time, explored = run_astar(self.grid, self.robot_pos, self.end)
+    path, elapsed_time, explored, timed_out = run_astar(
+        self.grid, self.robot_pos, self.end, self.time_limit_ms
+    )
     self.calc_time = elapsed_time
     self.explored_nodes = explored
 
@@ -524,8 +578,10 @@ class ModernPathfindingUI:
       self._show_path(path)
     else:
       self._invalidate_path()
-      self._update_status(path)
+      if not timed_out:
+        self._update_status(path)
 
+    self._set_timed_out(timed_out)
     self.update_metrics_display()
 
   def update_metrics_display(self):
@@ -537,13 +593,19 @@ class ModernPathfindingUI:
 
   def toggle_robot_movement(self):
     if not self.is_moving:
-      path, elapsed, explored, replanned = refreshed_path(
-          self.grid, self.robot_pos, self.end, self.current_path
+      path, elapsed, explored, timed_out, replanned = refreshed_path(
+          self.grid,
+          self.robot_pos,
+          self.end,
+          self.current_path,
+          self.time_limit_ms,
       )
       if replanned:
         if not path:
           self._invalidate_path()
-          self._update_status(path)
+          if not timed_out:
+            self._update_status(path)
+          self._set_timed_out(timed_out)
           return
         self.current_path = path
         self.calc_time = elapsed
@@ -551,6 +613,7 @@ class ModernPathfindingUI:
         self.path_length = len(path)
         self._show_path(path)
         self.update_metrics_display()
+        self._set_timed_out(timed_out)
 
       self.is_moving = True
       self.btn_move.config(text="⏹ Arrêter Robot", bg="#FAB387")
@@ -573,13 +636,19 @@ class ModernPathfindingUI:
       self.stop_robot()
       return
 
-    path, elapsed, explored, replanned = refreshed_path(
-        self.grid, self.robot_pos, self.end, self.current_path
+    path, elapsed, explored, timed_out, replanned = refreshed_path(
+        self.grid,
+        self.robot_pos,
+        self.end,
+        self.current_path,
+        self.time_limit_ms,
     )
     if replanned:
       if not path:
         self._invalidate_path()
-        self._update_status(path)
+        if not timed_out:
+          self._update_status(path)
+        self._set_timed_out(timed_out)
         self.stop_robot()
         return
       self.current_path = path
@@ -588,6 +657,7 @@ class ModernPathfindingUI:
       self.path_length = len(path)
       self._show_path(path)
       self.update_metrics_display()
+      self._set_timed_out(timed_out)
 
     next_step = next_free_step(self.grid, self.current_path)
     if next_step is None:
@@ -609,7 +679,9 @@ class ModernPathfindingUI:
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
   def recalculate_dynamic_path(self):
-    path, elapsed, explored = run_astar(self.grid, self.robot_pos, self.end)
+    path, elapsed, explored, timed_out = run_astar(
+        self.grid, self.robot_pos, self.end, self.time_limit_ms
+    )
     self.calc_time = elapsed
     self.explored_nodes = explored
 
@@ -619,9 +691,11 @@ class ModernPathfindingUI:
       self._show_path(path)
     else:
       self._invalidate_path()
-      self._update_status(path)
+      if not timed_out:
+        self._update_status(path)
       self.stop_robot()
 
+    self._set_timed_out(timed_out)
     self.update_metrics_display()
 
   def reset_grid(self):
@@ -635,6 +709,7 @@ class ModernPathfindingUI:
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.path_length = 0
+    self._set_timed_out(False)
     self.update_metrics_display()
     self.grid[self.start[0]][self.start[1]] = START
     self.grid[self.end[0]][self.end[1]] = END

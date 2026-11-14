@@ -1,14 +1,19 @@
 """Heuristique et A* (aucun import Tk).
 
 `run_astar` reçoit la grille en paramètre et retourne
-(chemin, durée en ms, nœuds explorés).
+(chemin, durée en ms, nœuds explorés, temps_dépassé).
+Le calcul est borné par `time_limit_ms` ; à l'expiration, le chemin partiel
+mène au nœud exploré le plus proche de l'arrivée et le quatrième élément vaut
+True.
 """
 
 import heapq
 import time
 
-from config import OBSTACLE
+from config import OBSTACLE, TIME_LIMIT_MS
 from model import in_bounds, neighbors
+
+TIMEOUT_CHECK_EVERY = 256
 
 
 def heuristic(a, b):
@@ -25,7 +30,7 @@ def _reconstruct(came_from, node):
     return path
 
 
-def run_astar(grid, start_node, end_node):
+def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
     explored_count = 0
@@ -37,6 +42,10 @@ def run_astar(grid, start_node, end_node):
     g_score = {start_node: 0}
     closed = set()
 
+    # Nœud exploré le plus proche de l'arrivée : sert de secours au timeout.
+    best_node = start_node
+    best_h = heuristic(start_node, end_node)
+
     while open_set:
         _f, g, current = heapq.heappop(open_set)
         if current in closed:
@@ -46,9 +55,29 @@ def run_astar(grid, start_node, end_node):
         closed.add(current)
         explored_count += 1
 
+        distance = heuristic(current, end_node)
+        if distance < best_h:
+            best_h = distance
+            best_node = current
+
         if current == end_node:
             elapsed_time = (time.perf_counter() - start_time) * 1000
-            return _reconstruct(came_from, current), elapsed_time, explored_count
+            return (
+                _reconstruct(came_from, current),
+                elapsed_time,
+                explored_count,
+                False,
+            )
+
+        if explored_count % TIMEOUT_CHECK_EVERY == 0:
+            elapsed_time = (time.perf_counter() - start_time) * 1000
+            if elapsed_time >= time_limit_ms:
+                return (
+                    _reconstruct(came_from, best_node),
+                    elapsed_time,
+                    explored_count,
+                    True,
+                )
 
         for neighbor in neighbors(*current):
             nr, nc = neighbor
@@ -72,4 +101,4 @@ def run_astar(grid, start_node, end_node):
                 )
 
     elapsed_time = (time.perf_counter() - start_time) * 1000
-    return None, elapsed_time, explored_count
+    return None, elapsed_time, explored_count, False
