@@ -19,12 +19,13 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `config.py` : constantes de grille, états de case, palette.
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
 - `pathfinding.py` : heuristique et A* sans import tkinter ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
-- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels`, `path_matches`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
+- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels`, `path_matches`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
 - `tests/test_oracle.py` : 300 grilles aléatoires (graine fixe) où la longueur A* doit égaler un BFS 4 directions.
 - `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 100x100, chemin partiel contigu, défaut 100 ms, message de dépassement).
 - `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
+- `tests/test_aleatoire.py` : tests F-006/F-007/F-014 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 
 # Règles de travail pour l'agent

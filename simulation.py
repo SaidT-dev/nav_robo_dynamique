@@ -69,6 +69,18 @@ def timeout_message(timed_out):
   return ""
 
 
+def at_destination(robot_pos, end):
+  """True si le robot est déjà sur l'arrivée : aucun calcul n'est nécessaire."""
+  return tuple(robot_pos) == tuple(end)
+
+
+def destination_message(robot_pos, end, path):
+  """Message d'état : arrivée immédiate, sinon absence de chemin (F-014)."""
+  if at_destination(robot_pos, end):
+    return "✅ Robot déjà à destination"
+  return no_path_message(path)
+
+
 def random_obstacle_changes(grid, robot_pos, end, rng, rate):
   """Changements d'un tick d'obstacles aléatoires (F-006), sans Tk.
 
@@ -151,7 +163,10 @@ def refreshed_path(grid, robot_pos, end, path, time_limit_ms=TIME_LIMIT_MS):
   invalidé et la liste vide est renvoyée (replanned=True).
 
   Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned).
+  Départ = arrivée : retour immédiat, sans A* (F-014).
   """
+  if at_destination(robot_pos, end):
+    return [], 0.0, 0, False, False
   if path and path_is_clear(grid, path):
     return list(path), 0.0, 0, False, False
 

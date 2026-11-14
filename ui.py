@@ -37,9 +37,10 @@ from config import (
 from model import create_grid
 from pathfinding import run_astar
 from simulation import (
+    at_destination,
+    destination_message,
     disappearance_needs_replan,
     next_free_step,
-    no_path_message,
     path_matches,
     path_pixels,
     random_obstacle_changes,
@@ -372,7 +373,6 @@ class ModernPathfindingUI:
         command=self.apply_random_seed,
     ).pack(side=tk.RIGHT, ipadx=4)
 
-
     # Section Métriques & Statistiques
     tk.Label(
         sidebar,
@@ -521,7 +521,7 @@ class ModernPathfindingUI:
     self._after_obstacle_change(set(cells), set())
 
   def _random_obstacle_tick(self):
-    """Un tick : libère, bloque, puis invalide ou recalcule si nécessaire."""
+    """Un tick : libère, décide du raccourci, bloque, puis recalcule si besoin."""
     self.random_tick_id = None
     if not self.random_enabled.get():
       return
@@ -732,8 +732,10 @@ class ModernPathfindingUI:
     self.canvas.itemconfig(self.path_line, state="normal")
 
   def _update_status(self, path):
-    """Affiche « aucun chemin » uniquement après un calcul sans résultat."""
-    self.lbl_status.config(text=no_path_message(path) or " ")
+    """Arrivée immédiate (F-014) ou « aucun chemin » après un calcul vide."""
+    self.lbl_status.config(
+        text=destination_message(self.robot_pos, self.end, path) or " "
+    )
 
   def _set_timed_out(self, timed_out):
     """Indicateur « temps dépassé », sans popup bloquant."""
@@ -751,6 +753,19 @@ class ModernPathfindingUI:
     self.update_metrics_display()
 
   def calculate_path(self):
+    # Départ = arrivée : arrivée immédiate, sans lancer A* (F-014).
+    if at_destination(self.robot_pos, self.end):
+      self.current_path = []
+      self.path_length = 0
+      self.calc_time = 0.0
+      self.explored_nodes = 0
+      self._clear_path_cells()
+      self._update_path_line()
+      self._set_timed_out(False)
+      self._update_status([])
+      self.update_metrics_display()
+      return
+
     self._clear_path_cells()
 
     path, elapsed_time, explored, timed_out = run_astar(
@@ -780,6 +795,9 @@ class ModernPathfindingUI:
 
   def toggle_robot_movement(self):
     if not self.is_moving:
+      if at_destination(self.robot_pos, self.end):
+        self._update_status([])
+        return
       path, elapsed, explored, timed_out, replanned = refreshed_path(
           self.grid,
           self.robot_pos,

@@ -1,4 +1,5 @@
-"""Tests sans tkinter des obstacles aléatoires reproductibles (F-006)."""
+"""Tests sans tkinter : obstacles aléatoires (F-006), recalcul à la disparition
+(F-007), départ = arrivée (F-014) et scénario de robustesse sur 200 ticks."""
 
 import random
 import sys
@@ -10,11 +11,15 @@ sys.path.insert(0, str(ROOT))
 from config import EMPTY, END, OBSTACLE, PATH, RANDOM_OBSTACLE_DENSITY, START
 from pathfinding import run_astar
 from simulation import (
+    at_destination,
+    destination_message,
     disappearance_needs_replan,
     next_free_step,
+    no_path_message,
     path_is_clear,
     random_obstacle_changes,
     random_obstacle_field,
+    refreshed_path,
 )
 
 
@@ -136,6 +141,34 @@ def test_f007_recalcul_seulement_si_raccourci():
   # Aucun chemin : rien à raccourcir.
   assert not disappearance_needs_replan([], robot_pos, [(1, 2)])
   assert not disappearance_needs_replan(detour, robot_pos, [])
+
+
+def test_f014_depart_egal_arrivee():
+  grid = make_grid(rows=6, cols=6, start=(3, 3), end=(3, 3))
+  pos = (3, 3)
+  assert at_destination(pos, pos)
+  assert not at_destination((3, 3), (3, 4))
+
+  # Aucun calcul : durée, nœuds et recalcul restent à zéro.
+  path, elapsed, explored, timed_out, replanned = refreshed_path(
+      grid, pos, pos, [], 100
+  )
+  assert path == []
+  assert elapsed == 0.0
+  assert explored == 0
+  assert timed_out is False
+  assert replanned is False
+
+  # A* reste utilisable et ne plante pas sur départ = arrivée.
+  raw, _, explored, timed_out = run_astar(grid, pos, pos, 100)
+  assert raw == []
+  assert timed_out is False
+  assert explored == 1
+
+  # Message explicite : arrivée immédiate, pas « aucun chemin ».
+  assert destination_message(pos, pos, []) == "✅ Robot déjà à destination"
+  assert destination_message((3, 3), (3, 4), []) == no_path_message([])
+  assert destination_message((3, 3), (3, 4), [(3, 4)]) == ""
 
 
 def plan(grid, robot_pos, end):
