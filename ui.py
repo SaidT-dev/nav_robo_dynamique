@@ -32,6 +32,7 @@ from model import create_grid
 from pathfinding import run_astar
 from simulation import (
     next_free_step,
+    no_path_message,
     path_matches,
     path_pixels,
     refreshed_path,
@@ -288,6 +289,19 @@ class ModernPathfindingUI:
     )
     self.lbl_length.pack(fill=tk.X, pady=3)
 
+    # Message d'état : aucun chemin trouvé (F-009), sans popup bloquant.
+    self.lbl_status = tk.Label(
+        sidebar,
+        text=" ",
+        font=("Segoe UI", 9, "bold"),
+        fg=COLOR_END,
+        bg=COLOR_PANEL_BG,
+        anchor="w",
+        justify=tk.LEFT,
+        wraplength=300,
+    )
+    self.lbl_status.pack(fill=tk.X, pady=(5, 0))
+
     # Réinitialisation
     btn_clear = tk.Button(
         sidebar,
@@ -472,6 +486,7 @@ class ModernPathfindingUI:
         self.update_cell(r, c)
     self.path_cells = cells
     self._update_path_line()
+    self._update_status(path)
 
   def _update_path_line(self):
     """Met à jour l'unique ligne du chemin, ou la masque s'il est vide."""
@@ -483,12 +498,17 @@ class ModernPathfindingUI:
     self.canvas.coords(self.path_line, *flat)
     self.canvas.itemconfig(self.path_line, state="normal")
 
+  def _update_status(self, path):
+    """Affiche « aucun chemin » uniquement après un calcul sans résultat."""
+    self.lbl_status.config(text=no_path_message(path) or " ")
+
   def _invalidate_path(self):
     """Chemin périmé : aucun courant_path, aucune case PATH, ligne masquée."""
     self.current_path = []
     self.path_length = 0
     self._clear_path_cells()
     self._update_path_line()
+    self.lbl_status.config(text=" ")
     self.update_metrics_display()
 
   def calculate_path(self):
@@ -503,7 +523,8 @@ class ModernPathfindingUI:
       self.path_length = len(path)
       self._show_path(path)
     else:
-      self.path_length = 0
+      self._invalidate_path()
+      self._update_status(path)
 
     self.update_metrics_display()
 
@@ -522,6 +543,7 @@ class ModernPathfindingUI:
       if replanned:
         if not path:
           self._invalidate_path()
+          self._update_status(path)
           return
         self.current_path = path
         self.calc_time = elapsed
@@ -557,6 +579,7 @@ class ModernPathfindingUI:
     if replanned:
       if not path:
         self._invalidate_path()
+        self._update_status(path)
         self.stop_robot()
         return
       self.current_path = path
@@ -596,6 +619,7 @@ class ModernPathfindingUI:
       self._show_path(path)
     else:
       self._invalidate_path()
+      self._update_status(path)
       self.stop_robot()
 
     self.update_metrics_display()
@@ -616,3 +640,4 @@ class ModernPathfindingUI:
     self.grid[self.end[0]][self.end[1]] = END
     self.draw_grid()
     self._update_path_line()
+    self.lbl_status.config(text=" ")

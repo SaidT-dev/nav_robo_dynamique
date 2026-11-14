@@ -51,6 +51,13 @@ def path_matches(path, robot_pos, end):
   return dr + dc == 1 and path[-1] == end
 
 
+def no_path_message(path):
+  """Message affiché quand A* n'a trouvé aucun chemin, sinon chaîne vide."""
+  if path:
+    return ""
+  return "⚠️ Aucun chemin : destination inaccessible"
+
+
 def refreshed_path(grid, robot_pos, end, path):
   """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 

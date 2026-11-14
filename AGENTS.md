@@ -19,9 +19,9 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `config.py` : constantes de grille, états de case, palette.
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
 - `pathfinding.py` : heuristique et A* sans import tkinter ; retourne chemin, durée, nœuds explorés.
-- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`) ; appelé par `ui.py`.
+- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels`, `path_matches`, `no_path_message`) ; appelé par `ui.py`.
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
-- `tests/test_dynamique.py` : tests F-004/F-005 sans tkinter (recalcul échoué, obstacle à l'arrêt, cas limites).
+- `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 

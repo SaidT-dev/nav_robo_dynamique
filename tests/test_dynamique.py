@@ -1,4 +1,4 @@
-"""Tests sans tkinter de la logique dynamique (F-001, F-004, F-005, F-008)."""
+"""Tests sans tkinter de la logique dynamique (F-001, F-004, F-005, F-008, F-009)."""
 
 import sys
 from pathlib import Path
@@ -10,6 +10,7 @@ from config import COLS, EMPTY, END, OBSTACLE, ROWS, START
 from simulation import (
     is_free,
     next_free_step,
+    no_path_message,
     path_is_clear,
     path_matches,
     path_pixels,
@@ -56,6 +57,13 @@ def test_f008_deplacement_depart_ou_arrivee_invalide_le_chemin():
 
   # Chemin vide : rien à afficher.
   assert not path_matches([], (2, 0), (2, 3))
+
+
+def test_f009_message_aucun_chemin():
+  message = no_path_message([])
+  assert message != ""
+  assert "Aucun" in message
+  assert no_path_message([(0, 1)]) == ""
 
 
 def test_is_free():
