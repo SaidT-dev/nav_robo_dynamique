@@ -24,3 +24,11 @@ Commande de lancement : `python3 main.py`
 ### Constat ajouté (non corrigé)
 
 - **F-028** dans `audit/AUDIT.md` : `run_astar` reçoit la grille mais borne avec `ROWS`/`COLS` globaux.
+
+## LOT 1 — fiabilité du chemin dynamique (14 novembre 2026)
+
+| ID | Fichiers | Changement | Pourquoi | Test | À savoir expliquer à l'oral |
+|---|---|---|---|---|---|
+| F-004 | `simulation.py`, `ui.py` | `refreshed_path` valide tout le chemin restant et recalcule sinon ; si A* échoue, `_invalidate_path` vide `current_path`, efface les cases `PATH`, arrête l'animation. Chaque pas vérifie `next_free_step` avant de bouger. | Un recalcul raté laissait l'ancien chemin et `move_robot_step` traversait l'obstacle. | `tests/test_dynamique.py` : recalcul impossible, le robot s'arrête avant l'obstacle. | Pourquoi un chemin doit être revalidé à chaque pas, et ce que contient exactement un chemin invalidé. |
+| F-005 | `simulation.py`, `ui.py` | `modify_cell` invalide le chemin dès qu'un obstacle tombe dessus même à l'arrêt ; `toggle_robot_movement` revalide/recalcule avant de démarrer. | L'animation repartait sur un chemin périmé après un obstacle posé à l'arrêt. | `tests/test_dynamique.py` : obstacle à l'arrêt, chemin périmé invalidé, aucun départ dessus ; cas limites case suivante, destination, hors chemin. | Que démarrer l'animation ne fait plus confiance à `current_path` sans vérification. |
+| Tests | `tests/test_dynamique.py` | 6 tests sans tkinter : F-004, F-005 et 3 cas limites + `is_free`. | Prouver la logique de décision hors interface. | `python3 tests/test_dynamique.py` : 6/6 OK ; `tests/test_caracterisation.py` : 10/10 inchangés. | Que les tests utilisent des grilles 20×20 à cause de F-028 (`run_astar` borné par `ROWS`/`COLS`). |
