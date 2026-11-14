@@ -33,6 +33,7 @@ from config import (
     START,
 )
 from pathfinding import run_astar
+from model import create_grid
 
 
 class ModernPathfindingUI:
@@ -47,7 +48,7 @@ class ModernPathfindingUI:
     self.root.resizable(False, False)
 
     # Grille de données
-    self.grid = [[EMPTY for _ in range(COLS)] for _ in range(ROWS)]
+    self.grid = create_grid()
     self.start = (2, 2)
     self.end = (17, 17)
     self.robot_pos = self.start
@@ -499,7 +500,7 @@ class ModernPathfindingUI:
 
   def reset_grid(self):
     self.stop_robot()
-    self.grid = [[EMPTY for _ in range(COLS)] for _ in range(ROWS)]
+    self.grid = create_grid()
     self.start = (2, 2)
     self.end = (17, 17)
     self.robot_pos = self.start

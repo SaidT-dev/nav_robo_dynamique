@@ -7,7 +7,8 @@
 import heapq
 import time
 
-from config import COLS, OBSTACLE, ROWS
+from config import OBSTACLE
+from model import in_bounds, neighbors
 
 
 def heuristic(a, b):
@@ -38,9 +39,8 @@ def run_astar(grid, start_node, end_node):
             return path, elapsed_time, explored_count
 
         r, c = current
-        neighbors = [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
-        for nr, nc in neighbors:
-            if 0 <= nr < ROWS and 0 <= nc < COLS:
+        for nr, nc in neighbors(r, c):
+            if in_bounds(nr, nc):
                 if grid[nr][nc] == OBSTACLE:
                     continue
                 tentative_g = g_score[current] + 1
