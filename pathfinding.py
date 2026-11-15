@@ -17,6 +17,7 @@ TIMEOUT_CHECK_EVERY = 256
 
 
 def heuristic(a, b):
+    """Distance de Manhattan : admissible car les pas sont orthogonaux."""
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
@@ -31,6 +32,12 @@ def _reconstruct(came_from, node):
 
 
 def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
+    """A* 4 directions borné dans le temps.
+
+    Retourne (chemin, durée_ms, nœuds explorés, temps_dépassé). Le chemin
+    exclut le départ, inclut l'arrivée ; en cas de dépassement, il mène au
+    nœud exploré le plus proche de l'arrivée et le drapeau vaut True.
+    """
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
     explored_count = 0
