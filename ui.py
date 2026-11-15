@@ -105,7 +105,6 @@ class ModernPathfindingUI:
 
     self.mode = "obstacle"
     self.current_path = []
-    self.path_cells = set()
     self.is_moving = False
     self.animation_id = None
     self.speed_ms = 200  # Vitesse initiale du robot
@@ -700,26 +699,16 @@ class ModernPathfindingUI:
     for cr, cc in changed:
       self.update_cell(cr, cc)
 
-  def _clear_path_cells(self):
-    """Efface uniquement les cases PATH affichées, pas toute la grille."""
-    for r, c in self.path_cells:
-      if self.grid[r][c] == PATH:
-        self.grid[r][c] = EMPTY
-        self.update_cell(r, c)
-    self.path_cells = set()
+  def _apply_path(self, path):
+    """Seul point d'écriture de l'état du chemin (F-017).
 
-  def _show_path(self, path):
-    """Mémorise les cases PATH du nouveau chemin (non colorées à l'écran)."""
-    self._clear_path_cells()
-    cells = set()
-    for r, c in path or []:
-      if (r, c) != self.end and (r, c) != self.robot_pos:
-        self.grid[r][c] = PATH
-        cells.add((r, c))
-        self.update_cell(r, c)
-    self.path_cells = cells
+    `current_path` est l'unique source de vérité : la grille ne reçoit plus
+    de case PATH. La ligne, la longueur et le statut en découlent.
+    """
+    self.current_path = list(path or [])
+    self.path_length = len(self.current_path)
     self._update_path_line()
-    self._update_status(path)
+    self._update_status(self.current_path)
 
   def _update_path_line(self):
     """Met à jour l'unique ligne du chemin, ou la masque s'il est vide."""
@@ -743,10 +732,9 @@ class ModernPathfindingUI:
     self.lbl_timeout.config(text=timeout_message(timed_out) or " ")
 
   def _invalidate_path(self):
-    """Chemin périmé : aucun courant_path, aucune case PATH, ligne masquée."""
+    """Chemin périmé : current_path vidé, ligne masquée, statut effacé."""
     self.current_path = []
     self.path_length = 0
-    self._clear_path_cells()
     self._update_path_line()
     self.lbl_status.config(text=" ")
     self._set_timed_out(False)
@@ -759,14 +747,11 @@ class ModernPathfindingUI:
       self.path_length = 0
       self.calc_time = 0.0
       self.explored_nodes = 0
-      self._clear_path_cells()
       self._update_path_line()
       self._set_timed_out(False)
       self._update_status([])
       self.update_metrics_display()
       return
-
-    self._clear_path_cells()
 
     path, elapsed_time, explored, timed_out = run_astar(
         self.grid, self.robot_pos, self.end, self.time_limit_ms
@@ -775,9 +760,7 @@ class ModernPathfindingUI:
     self.explored_nodes = explored
 
     if path:
-      self.current_path = path
-      self.path_length = len(path)
-      self._show_path(path)
+      self._apply_path(path)
     else:
       self._invalidate_path()
       if not timed_out:
@@ -812,11 +795,9 @@ class ModernPathfindingUI:
             self._update_status(path)
           self._set_timed_out(timed_out)
           return
-        self.current_path = path
         self.calc_time = elapsed
         self.explored_nodes = explored
-        self.path_length = len(path)
-        self._show_path(path)
+        self._apply_path(path)
         self.update_metrics_display()
         self._set_timed_out(timed_out)
 
@@ -856,11 +837,9 @@ class ModernPathfindingUI:
         self._set_timed_out(timed_out)
         self.stop_robot()
         return
-      self.current_path = path
       self.calc_time = elapsed
       self.explored_nodes = explored
-      self.path_length = len(path)
-      self._show_path(path)
+      self._apply_path(path)
       self.update_metrics_display()
       self._set_timed_out(timed_out)
 
@@ -891,9 +870,7 @@ class ModernPathfindingUI:
     self.explored_nodes = explored
 
     if path:
-      self.current_path = path
-      self.path_length = len(path)
-      self._show_path(path)
+      self._apply_path(path)
     else:
       self._invalidate_path()
       if not timed_out:
@@ -911,7 +888,6 @@ class ModernPathfindingUI:
     self.end = END_CELL
     self.robot_pos = self.start
     self.current_path = []
-    self.path_cells = set()
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.path_length = 0

@@ -55,6 +55,30 @@ def path_matches(path, robot_pos, end):
   return dr + dc == 1 and path[-1] == end
 
 
+def path_cells_in(grid):
+  """Cases encore marquées PATH : doit toujours rester vide (F-017)."""
+  return {
+      (r, c)
+      for r, row in enumerate(grid)
+      for c, value in enumerate(row)
+      if value == PATH
+  }
+
+
+def path_state_consistent(grid, path, robot_pos, end):
+  """Un seul état de chemin : `current_path`, aucune case PATH (F-017).
+
+  Après invalidation, recalcul, déplacement d'une extrémité ou obstacle
+  aléatoire : la grille ne contient aucune case PATH, et un chemin non vide
+  relie le robot à l'arrivée en restant libre.
+  """
+  if path_cells_in(grid):
+    return False
+  if not path:
+    return True
+  return path_matches(path, robot_pos, end) and path_is_clear(grid, path)
+
+
 def no_path_message(path):
   """Message affiché quand A* n'a trouvé aucun chemin, sinon chaîne vide."""
   if path:
