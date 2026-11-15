@@ -166,13 +166,21 @@ Les numéros de fonctions sont ceux du code actuel.
 
 ### 1. Quatre directions plutôt que huit
 
-Les quatre voisins orthogonaux gardent un coût de pas constant égal à 1, un
+Les quatre voisins orthogonaux gardent un coût de pas constant égal à 1, une
 heuristique de Manhattan admissible et aucun passage en diagonale entre deux
 obstacles. Le chemin est plus long qu'en 8 directions, mais il reste simple à
 expliquer, à tester et à animer. Si le jury demande huit directions, il faut
 ajouter les diagonales dans `model.neighbors`, passer à un coût √2 et à
 l'heuristique octile ; sinon Manhattan surestime et A* peut devenir non
-optimal.
+optimal. Il faut aussi décider de la règle des coins : autoriser ou non le
+passage en diagonale entre deux cases bloquées (deux obstacles adjacents en
+L). L'autoriser laisse le robot « couper » un coin, ce qui est irréaliste sur
+un robot physique ; l'interdire exige une condition supplémentaire sur les
+deux voisins orthogonaux, et rend le coût du chemin dépendant des obstacles.
+Avec huit directions, le chemin emprunte des diagonales et sa longueur
+géométrique diminue (au mieux d'un facteur √2 sur un trajet en diagonale
+pure), mais la grille reste 4-connectée dans les tests d'oracle et de
+caractérisation ; ce choix est donc documenté et non implémenté.
 
 ### 2. Heuristique de Manhattan
 
@@ -180,7 +188,10 @@ Sur une grille sans diagonale, `|dr| + |dc|` ne surestime jamais le nombre de
 pas restants : elle est admissible, donc A* reste optimal. Elle est aussi
 cohérente, ce qui rend le `closed` sûr. Elle coûte O(1). Avec des diagonales,
 la bonne heuristique serait octile :
-`max(dr, dc) + (√2 − 1) × min(dr, dc)`.
+`max(dr, dc) + (√2 − 1) × min(dr, dc)`. Manhattan y resterait admissible si
+le coût des diagonales était 2, mais elle serait alors très pessimiste et
+explorerait beaucoup plus de nœuds ; avec un coût √2, elle surestime et perd
+l'optimalité. C'est le seul point à changer si l'on passait à huit directions.
 
 ### 3. Seuil de recalcul à la disparition d'un obstacle (F-007)
 
@@ -251,6 +262,8 @@ forcément l'arrivée.
 8. La borne de 100 ms est-elle stricte ?
 9. Que contient le chemin partiel renvoyé au timeout ?
 10. Pourquoi le départ est-il exclu du chemin et l'arrivée incluse ?
+11. Que faudrait-il changer pour passer à huit directions (coût √2, octile,
+    règle des coins) ?
 
 ### `algorithms.py`
 
