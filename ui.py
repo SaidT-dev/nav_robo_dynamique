@@ -1001,13 +1001,20 @@ class ModernPathfindingUI:
                         self._after_obstacle_change({(r, c)}, set())
 
         elif self.mode == "start":
-            if self.grid[r][c] != END and not self.is_moving:
+            if (
+                    (r, c) != self.end
+                    and self.grid[r][c] != END
+                    and not self.is_moving
+            ):
                 old_cell = self.start
                 old_robot = self.robot_pos
                 self.grid[old_cell[0]][old_cell[1]] = EMPTY
                 if old_robot != old_cell:
                     self.grid[old_robot[0]][old_robot[1]] = EMPTY
                     changed.add(old_robot)
+                if old_robot == self.end:
+                    # Le robot quitte l'arrivée : son marqueur doit rester.
+                    self.grid[old_robot[0]][old_robot[1]] = END
                 self.start = (r, c)
                 self.robot_pos = (r, c)
                 self.grid[r][c] = ROBOT
@@ -1017,9 +1024,13 @@ class ModernPathfindingUI:
         elif self.mode == "end":
             if (r, c) != self.start and not self.is_moving:
                 old_cell = self.end
+                old_robot = self.robot_pos
                 self.grid[old_cell[0]][old_cell[1]] = EMPTY
                 self.end = (r, c)
                 self.grid[r][c] = END
+                if old_robot == old_cell and old_robot != (r, c):
+                    # L'arrivée s'éloigne du robot : il redevient visible.
+                    self.grid[old_robot[0]][old_robot[1]] = ROBOT
                 changed.update({old_cell, (r, c)})
                 if not path_matches(self.current_path, self.robot_pos, self.end):
                     self._invalidate_path()

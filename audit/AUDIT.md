@@ -355,6 +355,21 @@ Mesures réalisées sur copie exacte de `run_astar` (pas sur l'application), Pyt
 - Correction : fenêtre redimensionnable et maximisable ; `fit_cells` recalcule une taille de case entière, jamais sous `MIN_CELL_SIZE`, avec des marges de centrage, depuis la zone disponible. Barre latérale fixe d'environ 220 px avec défilement vertical ; taille minimale de fenêtre.
 - Coût : **M**.
 
+**F-030 — Tas A* : à f égal, le plus petit g passe d'abord** · P1 · `pathfinding.py:47,101-108` · **FAIT**
+- Preuve : le tas trie `(f, g, case)` ; à f égal, le plus PETIT g est dépilé d'abord, ce qui développe les nœuds proches du départ avant ceux proches de l'arrivée.
+- Correction : inverser la seconde clé (`-g`) pour dépiler le plus grand g à f égal, sans changer l'optimalité.
+- Coût : **S**.
+
+**F-031 — Le tirage aléatoire dépend de la position du robot** · P1 · `simulation.py:140-152` · **FAIT**
+- Preuve : `random_obstacle_changes` retire le robot et l'arrivée de la liste AVANT `rng.sample`, donc la case tirée dépend de la position du robot.
+- Correction : tirer dans la liste COMPLÈTE des cases libres et des obstacles, robot et arrivée inclus, puis écarter robot et arrivée du résultat.
+- Coût : **S**.
+
+**F-032 — Déplacer une extrémité efface le marqueur de l'autre** · P1 · `ui.py:1003-1025` · **FAIT**
+- Preuve : `ui.modify_cell`, mode `start`, met à `EMPTY` la case de `old_robot` ; si le robot est à l'arrivée, c'est la case `END`. Symétriquement, le mode `end` efface la case du robot quand il est sur l'ancienne arrivée.
+- Correction : restaurer `END` sur l'ancienne case du robot (mode `start`) et `ROBOT` sur la case quittée par l'arrivée (mode `end`).
+- Coût : **S**.
+
 ---
 
 ### Principes

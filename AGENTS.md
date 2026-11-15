@@ -39,6 +39,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.
 - `tests/test_run_all.py` : tests F-016 du lanceur (comptage, découverte, propagation d'échec) sans tkinter.
 - `tests/test_reset.py` : tests F-022 sans fenêtre Tk (méthode réelle appelée sur un objet factice : mode, vitesse, aléatoire, messages, métriques).
+- `tests/test_extremites.py` : tests F-032 sans fenêtre Tk (`modify_cell` réel sur objet factice : départ déplacé depuis l'arrivée, arrivée déplacée sous le robot).
 - `tests/test_scenarios.py` : tests F-026 sans tkinter (aller-retour JSON, fichier invalide, dimensions, les 3 scénarios, boutons reliés).
 - `tests/test_redimensionnement.py` : tests F-029 sans tkinter (`fit_cells` fenêtre carrée/large/haute/très petite, grilles 100x100 et 500x500, marges jamais négatives, `pixel_to_cell` avec décalage, aller-retour case/pixel, décalage de `path_pixels`, seuil des symboles).
 - `DEMO.md` : déroulé de démonstration de 10 minutes (N1, N2, N3, comparaison), plan B par étape.
