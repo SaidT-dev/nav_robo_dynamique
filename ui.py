@@ -1,6 +1,7 @@
 """Interface Tk : fenêtre, canvas, boutons, événements, dessin, animation."""
 
 import random
+import time
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
@@ -143,6 +144,7 @@ class ModernPathfindingUI:
     self.explored_nodes = 0
     self.path_length = 0
     self.geometric_length = 0.0
+    self.callback_latency = 0.0
 
     self.setup_ui()
     self.build_canvas()
@@ -446,6 +448,18 @@ class ModernPathfindingUI:
         anchor="w",
     )
     self.lbl_time.pack(fill=tk.X, pady=3)
+
+    # F-025 : le temps du calcul seul et la latence du callback complet
+    # (calcul + mise à jour de l'affichage) sont deux mesures distinctes.
+    self.lbl_latency = tk.Label(
+        metrics_card,
+        text="Latence callback : 0.000 ms",
+        font=(self.font_family, 9),
+        fg=COLOR_TEXT_MUTED,
+        bg=COLOR_CARD_BG,
+        anchor="w",
+    )
+    self.lbl_latency.pack(fill=tk.X, pady=3)
 
     # Indicateur F-003 : la dernière recherche a dépassé la limite.
     self.lbl_timeout = tk.Label(
@@ -809,6 +823,13 @@ class ModernPathfindingUI:
     self.timed_out = timed_out
     self.lbl_timeout.config(text=timeout_message(timed_out) or " ")
 
+  def _set_latency(self, started):
+    """Latence du callback complet en ms : calcul + affichage (F-025)."""
+    self.callback_latency = (time.perf_counter() - started) * 1000
+    self.lbl_latency.config(
+        text=f"Latence callback : {self.callback_latency:.3f} ms"
+    )
+
   def _invalidate_path(self):
     """Chemin périmé : current_path vidé, ligne masquée, statut effacé."""
     self.current_path = []
@@ -817,9 +838,11 @@ class ModernPathfindingUI:
     self._update_path_line()
     self.lbl_status.config(text=" ")
     self._set_timed_out(False)
+    self.callback_latency = 0.0
     self.update_metrics_display()
 
   def calculate_path(self):
+    callback_start = time.perf_counter()
     # Départ = arrivée : arrivée immédiate, sans lancer A* (F-014).
     if at_destination(self.robot_pos, self.end):
       self.current_path = []
@@ -831,6 +854,7 @@ class ModernPathfindingUI:
       self._set_timed_out(False)
       self._update_status([])
       self.update_metrics_display()
+      self._set_latency(callback_start)
       return
 
     path, elapsed_time, explored, timed_out = runner_for(self.algorithm)(
@@ -848,6 +872,7 @@ class ModernPathfindingUI:
 
     self._set_timed_out(timed_out)
     self.update_metrics_display()
+    self._set_latency(callback_start)
 
   def update_metrics_display(self):
     self.lbl_algorithm.config(text=f"Algorithme : {self.algorithm}")
@@ -859,8 +884,12 @@ class ModernPathfindingUI:
     self.lbl_distance.config(
         text=f"Distance géométrique : {self.geometric_length:.2f}"
     )
+    self.lbl_latency.config(
+        text=f"Latence callback : {self.callback_latency:.3f} ms"
+    )
 
   def toggle_robot_movement(self):
+    callback_start = time.perf_counter()
     if not self.is_moving:
       if at_destination(self.robot_pos, self.end):
         self._update_status([])
@@ -879,12 +908,14 @@ class ModernPathfindingUI:
           if not timed_out:
             self._update_status(path)
           self._set_timed_out(timed_out)
+          self._set_latency(callback_start)
           return
         self.calc_time = elapsed
         self.explored_nodes = explored
         self._apply_path(path)
         self.update_metrics_display()
         self._set_timed_out(timed_out)
+        self._set_latency(callback_start)
 
       self.is_moving = True
       self.btn_move.config(text="■ Arrêter Robot", bg="#FAB387")
@@ -900,6 +931,7 @@ class ModernPathfindingUI:
     self.btn_move.config(text="▶ Lancer l'Animation", bg=COLOR_ROBOT)
 
   def move_robot_step(self):
+    callback_start = time.perf_counter()
     if not self.is_moving:
       return
 
@@ -921,6 +953,7 @@ class ModernPathfindingUI:
         if not timed_out:
           self._update_status(path)
         self._set_timed_out(timed_out)
+        self._set_latency(callback_start)
         self.stop_robot()
         return
       self.calc_time = elapsed
@@ -931,6 +964,7 @@ class ModernPathfindingUI:
 
     next_step = next_free_step(self.grid, self.current_path)
     if next_step is None:
+      self._set_latency(callback_start)
       self.stop_robot()
       return
     self.current_path.pop(0)
@@ -950,9 +984,11 @@ class ModernPathfindingUI:
       self.update_cell(*self.robot_pos)
     self._update_path_line()
 
+    self._set_latency(callback_start)
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
   def recalculate_dynamic_path(self):
+    callback_start = time.perf_counter()
     path, elapsed, explored, timed_out = runner_for(self.algorithm)(
         self.grid, self.robot_pos, self.end, self.time_limit_ms
     )
@@ -969,6 +1005,7 @@ class ModernPathfindingUI:
 
     self._set_timed_out(timed_out)
     self.update_metrics_display()
+    self._set_latency(callback_start)
 
   def reset_grid(self):
     self.stop_robot()
@@ -982,6 +1019,7 @@ class ModernPathfindingUI:
     self.explored_nodes = 0
     self.path_length = 0
     self.geometric_length = 0.0
+    self.callback_latency = 0.0
     self._set_timed_out(False)
     self.update_metrics_display()
     self.grid[self.start[0]][self.start[1]] = ROBOT
