@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from algorithms import ALGORITHMS, DEFAULT_ALGORITHM, runner_for
 from config import (
     COLOR_BG_DARK,
     COLOR_CARD_BG,
@@ -36,7 +37,6 @@ from config import (
     cell_size,
 )
 from model import create_grid
-from pathfinding import run_astar
 from simulation import (
     at_destination,
     destination_message,
@@ -126,6 +126,9 @@ class ModernPathfindingUI:
     self.speed_ms = 200  # Vitesse initiale du robot
     self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
     self.timed_out = False
+
+    # Algorithme courant (F-015) : A* par défaut, choix dans le panneau.
+    self.algorithm = DEFAULT_ALGORITHM
 
     # Obstacles aléatoires (F-006) : graine connue, donc démo reproductible.
     self.random_enabled = tk.BooleanVar(value=False)
@@ -229,9 +232,30 @@ class ModernPathfindingUI:
         bg=COLOR_PANEL_BG,
     ).pack(anchor="w", pady=(5, 5))
 
+    # Choix de l'algorithme (F-015) : utilisé par le calcul et les recalculs.
+    algo_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
+    algo_frame.pack(fill=tk.X, pady=(0, 5))
+    tk.Label(
+        algo_frame,
+        text="Algorithme :",
+        font=(self.font_family, 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_PANEL_BG,
+    ).pack(side=tk.LEFT)
+    self.algorithm_var = tk.StringVar(value=self.algorithm)
+    self.algo_combo = ttk.Combobox(
+        algo_frame,
+        textvariable=self.algorithm_var,
+        values=list(ALGORITHMS),
+        state="readonly",
+        width=10,
+    )
+    self.algo_combo.pack(side=tk.RIGHT)
+    self.algo_combo.bind("<<ComboboxSelected>>", self.on_algorithm_change)
+
     btn_calc = tk.Button(
         sidebar,
-        text="Calculer l'itinéraire (A*)",
+        text=f"Calculer l'itinéraire ({self.algorithm})",
         font=(self.font_family, 10, "bold"),
         bg=COLOR_START,
         fg="#11111B",
@@ -240,6 +264,7 @@ class ModernPathfindingUI:
         cursor="hand2",
         command=self.calculate_path,
     )
+    self.btn_calc = btn_calc
     btn_calc.pack(fill=tk.X, pady=4, ipady=6)
 
     self.btn_move = tk.Button(
@@ -400,6 +425,16 @@ class ModernPathfindingUI:
     metrics_card = tk.Frame(sidebar, bg=COLOR_CARD_BG, padx=12, pady=12)
     metrics_card.pack(fill=tk.X, pady=5)
 
+    self.lbl_algorithm = tk.Label(
+        metrics_card,
+        text=f"Algorithme : {self.algorithm}",
+        font=(self.font_family, 9, "bold"),
+        fg=COLOR_TEXT,
+        bg=COLOR_CARD_BG,
+        anchor="w",
+    )
+    self.lbl_algorithm.pack(fill=tk.X, pady=3)
+
     self.lbl_time = tk.Label(
         metrics_card,
         text="Temps de calcul : 0.000 ms",
@@ -492,6 +527,14 @@ class ModernPathfindingUI:
   def update_time_limit(self, val):
     """Curseur « limite de calcul » : lue au prochain appel d'A*."""
     self.time_limit_ms = max(0, int(float(val)))
+
+  def on_algorithm_change(self, _event=None):
+    """Change l'algorithme des prochains calculs et recalculs (F-015)."""
+    self.algorithm = self.algorithm_var.get()
+    self.lbl_algorithm.config(text=f"Algorithme : {self.algorithm}")
+    self.btn_calc.config(
+        text=f"Calculer l'itinéraire ({self.algorithm})"
+    )
 
   def update_random_rate(self, val):
     """Cases modifiées par tick d'obstacles aléatoires (0 = arrêt des tirages)."""
@@ -773,7 +816,7 @@ class ModernPathfindingUI:
       self.update_metrics_display()
       return
 
-    path, elapsed_time, explored, timed_out = run_astar(
+    path, elapsed_time, explored, timed_out = runner_for(self.algorithm)(
         self.grid, self.robot_pos, self.end, self.time_limit_ms
     )
     self.calc_time = elapsed_time
@@ -790,6 +833,7 @@ class ModernPathfindingUI:
     self.update_metrics_display()
 
   def update_metrics_display(self):
+    self.lbl_algorithm.config(text=f"Algorithme : {self.algorithm}")
     self.lbl_time.config(text=f"Temps de calcul : {self.calc_time:.3f} ms")
     self.lbl_explored.config(text=f"Nœuds explorés : {self.explored_nodes}")
     self.lbl_length.config(
@@ -807,6 +851,7 @@ class ModernPathfindingUI:
           self.end,
           self.current_path,
           self.time_limit_ms,
+          runner_for(self.algorithm),
       )
       if replanned:
         if not path:
@@ -848,6 +893,7 @@ class ModernPathfindingUI:
         self.end,
         self.current_path,
         self.time_limit_ms,
+        runner_for(self.algorithm),
     )
     if replanned:
       if not path:
@@ -887,7 +933,7 @@ class ModernPathfindingUI:
     self.animation_id = self.root.after(self.speed_ms, self.move_robot_step)
 
   def recalculate_dynamic_path(self):
-    path, elapsed, explored, timed_out = run_astar(
+    path, elapsed, explored, timed_out = runner_for(self.algorithm)(
         self.grid, self.robot_pos, self.end, self.time_limit_ms
     )
     self.calc_time = elapsed

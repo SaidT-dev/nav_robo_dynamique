@@ -179,22 +179,30 @@ def disappearance_needs_replan(current_path, robot_pos, freed_cells):
   return False
 
 
-def refreshed_path(grid, robot_pos, end, path, time_limit_ms=TIME_LIMIT_MS):
+def refreshed_path(
+    grid,
+    robot_pos,
+    end,
+    path,
+    time_limit_ms=TIME_LIMIT_MS,
+    search=run_astar,
+):
   """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 
   Si `path` est encore praticable, il est renvoyé tel quel (replanned=False).
-  Sinon A* recalcule depuis `robot_pos` ; en cas d'échec le chemin périmé est
-  invalidé et la liste vide est renvoyée (replanned=True).
+  Sinon `search` recalcule depuis `robot_pos` ; en cas d'échec le chemin
+  périmé est invalidé et la liste vide est renvoyée (replanned=True).
+  `search` a la signature de `run_astar` (F-015 : A*, BFS, Dijkstra, Greedy).
 
   Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned).
-  Départ = arrivée : retour immédiat, sans A* (F-014).
+  Départ = arrivée : retour immédiat, sans recherche (F-014).
   """
   if at_destination(robot_pos, end):
     return [], 0.0, 0, False, False
   if path and path_is_clear(grid, path):
     return list(path), 0.0, 0, False, False
 
-  fresh, elapsed, explored, timed_out = run_astar(
+  fresh, elapsed, explored, timed_out = search(
       grid, robot_pos, end, time_limit_ms
   )
   if fresh:
