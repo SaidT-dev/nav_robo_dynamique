@@ -58,7 +58,7 @@ from scenario import (
 from simulation import (
         at_destination,
         destination_message,
-        disappearance_needs_replan,
+        freed_cells_need_replan,
         next_free_step,
         path_distance,
         path_matches,
@@ -830,14 +830,12 @@ class ModernPathfindingUI:
         """Invalide ou recalcule une seule fois après un lot de changements.
 
         F-004/F-005 : un obstacle posé sur le chemin l'invalide (à l'arrêt) ou le
-        fait recalculer (en marche). F-007 : une disparition ne déclenche un A*
-        que si `disappearance_needs_replan` prouve un raccourci possible.
+        fait recalculer (en marche). F-033 : toute disparition recalcule dès
+        qu'un chemin courant existe, pour retrouver le plus court chemin (N3).
         """
         blocked_path = any(cell in self.current_path for cell in blocked_cells)
-        shortcut = disappearance_needs_replan(
-                self.current_path, self.robot_pos, freed_cells
-        )
-        if shortcut or (blocked_path and self.is_moving):
+        freed = freed_cells_need_replan(self.current_path, freed_cells)
+        if freed or (blocked_path and self.is_moving):
             self.recalculate_dynamic_path()
         elif blocked_path:
             self._invalidate_path()

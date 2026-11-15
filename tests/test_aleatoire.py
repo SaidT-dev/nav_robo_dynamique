@@ -13,7 +13,7 @@ from pathfinding import run_astar
 from simulation import (
     at_destination,
     destination_message,
-    disappearance_needs_replan,
+    freed_cells_need_replan,
     next_free_step,
     no_path_message,
     path_is_clear,
@@ -138,30 +138,19 @@ def test_f031_tirage_independant_de_la_position_du_robot():
   assert end not in blocks_a and end not in blocks_b
 
 
-def test_f007_recalcul_seulement_si_raccourci():
-  # Détour autour de (1, 2) : le débloquer relie le robot à (2, 2) en 2 pas
-  # au lieu de 6, donc un recalcul est utile.
-  robot_pos = (0, 2)
-  detour = [(0, 3), (0, 4), (1, 4), (2, 4), (2, 3), (2, 2)]
-  assert disappearance_needs_replan(detour, robot_pos, [(1, 2)])
+def test_f033_toute_disparition_avec_chemin_replanifie():
+  # F-033 remplace l'ancien seuil géométrique de F-007 : toute libération
+  # déclenche un recalcul tant qu'un chemin courant existe, même loin des
+  # voisins directs (mur percé près du robot).
+  path = [(0, 3), (0, 4), (1, 4), (2, 4), (2, 3), (2, 2)]
+  assert freed_cells_need_replan(path, [(1, 2)])
+  assert freed_cells_need_replan(path, [(9, 9)])
 
-  # Case débloquée loin du chemin : aucun recalcul.
-  assert not disappearance_needs_replan(detour, robot_pos, [(9, 9)])
+  # Aucun chemin courant : rien à raccourcir, aucun recalcul.
+  assert not freed_cells_need_replan([], [(1, 2)])
 
-  # Un seul voisin sur le chemin : aucun recalcul (il faut une entrée et une
-  # sortie).
-  assert not disappearance_needs_replan(detour, robot_pos, [(0, 5)])
-
-  # Gain nul : passer par la case coûte autant que le chemin actuel.
-  short = [(1, 0), (1, 1)]
-  assert not disappearance_needs_replan(short, (0, 0), [(0, 1)])
-  # ... alors qu'un écart de 3 pas ou plus laisse un gain d'au moins 1.
-  longer = [(1, 0), (2, 0), (1, 1)]
-  assert disappearance_needs_replan(longer, (0, 0), [(0, 1)])
-
-  # Aucun chemin : rien à raccourcir.
-  assert not disappearance_needs_replan([], robot_pos, [(1, 2)])
-  assert not disappearance_needs_replan(detour, robot_pos, [])
+  # Aucune libération : le chemin valide est conservé.
+  assert not freed_cells_need_replan(path, [])
 
 
 def test_f014_depart_egal_arrivee():
@@ -222,7 +211,7 @@ def test_robustesse_200_ticks_obstacles_aleatoires():
     blocks, frees = random_obstacle_changes(grid, robot_pos, end, rng, 2)
     for r, c in frees:
       grid[r][c] = EMPTY
-    shortcut = disappearance_needs_replan(path, robot_pos, frees)
+    shortcut = freed_cells_need_replan(path, frees)
     for r, c in blocks:
       grid[r][c] = OBSTACLE
 
