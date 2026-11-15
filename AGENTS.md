@@ -18,11 +18,11 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `benchmark.py` : benchmark CLI sans Tk (tailles, densités, graine, 20 grilles par cas) ; exporte un CSV ignoré par git et `audit/RESULTATS.md`.
 - `audit/RESULTATS.md` : tableau des mesures (moyenne, écart-type) par taille, densité et algorithme.
 - `ui.py` : tout Tk — fenêtre redimensionnable et maximisable, barre latérale fixe de 220 px avec défilement vertical, canvas de grille extensible, boutons, événements, dessin, animation, replanification. `<Configure>` temporisé 150 ms ; reconstruction seulement si la taille de case ou les marges changent ; conversions avec taille et décalage courants.
-- `config.py` : constantes de grille, états de case, palette. Géométrie redimensionnable : `fit_cells` (taille entière + marges de centrage), `cell_center`, `pixel_to_cell`, `symbols_visible`, `MIN_CELL_SIZE`, `SYMBOL_MIN_CELL_SIZE`, `SIDEBAR_WIDTH`, `MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`.
+- `config.py` : constantes de grille, états de case, palette. Géométrie redimensionnable : `fit_cells` (taille entière + marges de centrage), `cell_center`, `pixel_to_cell`, `symbols_visible`, `MIN_CELL_SIZE`, `SYMBOL_MIN_CELL_SIZE`, `SIDEBAR_WIDTH`, `MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT` ; relance F-034 : `MIN_RETRY_LIMIT_MS` (10), `MAX_RETRY_LIMIT_MS` (2000).
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
 - `pathfinding.py` : heuristique et A* sans import tkinter ; le tas trie `(f, -g, case)` ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
 - `algorithms.py` : BFS, Dijkstra, Greedy et A* derrière la même signature que `run_astar` ; registre `RUNNERS`, défaut A*.
-- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels` avec décalage optionnel, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
+- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path` sur 6 valeurs, `path_pixels` avec décalage optionnel, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `freed_cells_need_replan` (F-033), `next_retry_limit`, `search_with_retry`, `limit_status` (F-034), `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
 - `scenario.py` : lecture, écriture et validation du format JSON de scénario (dimensions, obstacles, départ, arrivée, graine, algorithme, limite de temps, obstacles aléatoires) ; aucune dépendance Tk.
 - `scenarios/` : trois scénarios prêts pour la soutenance (N1 mur fixe, N2 aléatoire avec graine, N3 dense avec limite courte).
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6` ; `--regen` enregistre l'implémentation courante).
@@ -33,7 +33,9 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 200x200, chemin partiel contigu, défaut 100 ms, message de dépassement).
 - `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
-- `tests/test_aleatoire.py` : tests F-006/F-007/F-014/F-031 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, tirage indépendant de la position du robot, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).
+- `tests/test_aleatoire.py` : tests F-006/F-014/F-031/F-033 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, tirage indépendant de la position du robot, recalcul à chaque disparition, départ = arrivée, 200 ticks sur 100x100).
+- `tests/test_disparition.py` : tests F-033 sans tkinter (mur percé près du robot, décision pure, un seul recalcul par tick, règles obstacle sur le chemin conservées, `_after_obstacle_change` réel sur objet factice).
+- `tests/test_relance.py` : tests F-034 sans tkinter (doublement 0→10→20, plafond 2000 ms, pas de relance sans timeout ni avec chemin partiel, messages, mur en U avec limite 0 ms via `refreshed_path`).
 - `tests/test_chemin_unique.py` : tests F-017 sans fenêtre Tk (aucune case PATH après recalcul, invalidation, déplacement du départ, obstacles aléatoires).
 - `tests/test_rendu.py` : tests F-019 sans fenêtre (police de repli `DejaVu Sans`, symboles non emoji, aucune police Windows dans `ui.py`).
 - `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.

@@ -96,8 +96,9 @@ Les numéros de fonctions sont ceux du code actuel.
 3. `next_free_step` retourne la prochaine case du chemin si elle est libre,
    sinon `None`.
 4. `refreshed_path` renvoie le chemin encore valide sans recherche, ou
-   recalcule avec la fonction passée en paramètre.
-5. Son retour est un 5-tuple : chemin, durée, nœuds, timeout, `replanned`.
+   recalcule avec la fonction passée en paramètre, relance F-034 comprise.
+5. Son retour est un 6-tuple : chemin, durée, nœuds, timeout du dernier
+   essai, `replanned`, dernière limite utilisée.
 6. `path_matches` vérifie que le chemin part d'une case voisine du robot et
    finit sur l'arrivée.
 7. `path_pixels` convertit cases et position du robot en coordonnées pixels :
@@ -106,8 +107,9 @@ Les numéros de fonctions sont ceux du code actuel.
    quatre directions elle égale le nombre de pas.
 9. `random_obstacle_changes` et `random_obstacle_field` tirent les obstacles
    via un `random.Random` fourni, donc une graine rejoue la même démo.
-10. `disappearance_needs_replan` décide en O(cases libérées) si une case
-    libérée peut raccourcir le chemin, sans lancer A*.
+10. `freed_cells_need_replan` décide en O(1) : au moins une case libérée ET
+    un chemin courant. `next_retry_limit`, `search_with_retry` et
+    `limit_status` gèrent la relance après un timeout sans chemin (F-034).
 
 ## `ui.py` — interface Tk
 
@@ -125,7 +127,8 @@ Les numéros de fonctions sont ceux du code actuel.
 7. Les métriques distinguent le temps de calcul et la latence du callback
    complet.
 8. Les obstacles aléatoires utilisent une cadence `after` indépendante et
-   `_after_obstacle_change` pour un seul recalcul par lot.
+   `_after_obstacle_change` pour un seul recalcul par lot ; toute libération
+   avec un chemin courant recalcule (F-033).
 9. Les boutons « Charger… » et « Sauvegarder… » utilisent `filedialog`, le
    module `scenario.py` et `messagebox` en cas d'erreur.
 10. `reset_grid` remet la grille, les positions, les métriques et la graine.
@@ -203,15 +206,17 @@ le coût des diagonales était 2, mais elle serait alors très pessimiste et
 explorerait beaucoup plus de nœuds ; avec un coût √2, elle surestime et perd
 l'optimalité. C'est le seul point à changer si l'on passait à huit directions.
 
-### 3. Seuil de recalcul à la disparition d'un obstacle (F-007)
+### 3. Recalcul à chaque disparition d'obstacle (F-033)
 
-Recalculer après chaque case libérée coûterait un A* par tick. Une case
-libérée ne peut raccourcir le chemin que si elle touche deux cases du chemin
-(robot compris) séparées d'au moins trois pas : passer par elle coûte deux
-pas, donc le gain n'est positif que si le détour actuel est plus long. Le
-test est géométrique, O(nombre de cases libérées), et un lot de changements
-ne déclenche qu'un seul recalcul. Un écart de deux ne déclenche rien car le
-gain serait nul.
+L'ancien seuil F-007 ne regardait que les voisins directs de la case libérée :
+un mur percé près du robot avec un long détour n'était pas détecté, et le
+chemin restait valide mais non optimal, contraire à N3. Décision d'équipe :
+recalculer à chaque tick où au moins une case est libérée, tant qu'un chemin
+courant existe. Le coût reste faible : sur 100×100, 200 ticks et 100 pas,
+2 recalculs (1,93–2,19 ms) avant, 100 recalculs (47,54–52,64 ms) après, soit
+environ 0,5 ms par recalcul. Un seul recalcul a lieu par tick, même si
+plusieurs cases sont libérées et bloquées ; les règles « obstacle sur le
+chemin » ne changent pas (invalidation à l'arrêt, recalcul en marche).
 
 ### 4. Limite de 100 ms
 
@@ -230,6 +235,18 @@ chemin reconstruit vers le nœud exploré le plus proche de l'arrivée, avec
 au lieu de bloquer ou de faire disparaître toute information. Ce chemin
 partiel est valide et contigu depuis le départ, mais il n'atteint pas
 forcément l'arrivée.
+
+### 6. Relance après un timeout sans chemin (F-034)
+
+Un timeout qui ne laisse aucun chemin peut venir d'une poche, par exemple un
+mur en U : le robot s'arrêtait sans progrès. Décision d'équipe : relancer la
+recherche avec une limite plus large. La limite double à chaque essai, avec
+un plancher de 10 ms (0 ms doublerait à l'infini) et un plafond de 2000 ms
+(borne la boucle et la réactivité). Un chemin partiel non vide n'est jamais
+relancé : il est utilisable et le robot replanifie au pas suivant. Quand la
+limite a été élargie, le statut affiche « Limite élargie à X ms » ; si le
+plafond est atteint sans chemin, « Temps de calcul insuffisant » et le robot
+s'arrête. L'indicateur « temps dépassé » décrit le dernier essai.
 
 ## Questions probables, module par module
 
@@ -303,8 +320,10 @@ forcément l'arrivée.
 6. Pourquoi la distance géométrique part-elle du robot ?
 7. Comment la graine rend-elle les obstacles reproductibles ?
 8. Pourquoi bloquer et libérer le même nombre de cases par tick ?
-9. Pourquoi le seuil de raccourcissement est-il de trois pas ?
+9. Pourquoi toute disparition déclenche-t-elle un recalcul (F-033) ?
 10. Que se passe-t-il si le robot est déjà sur l'arrivée ?
+11. Pourquoi relancer après un timeout sans chemin, avec quelles bornes
+    (F-034) ?
 
 ### `ui.py`
 
@@ -394,8 +413,9 @@ forcément l'arrivée.
 
 ### `simulation.py`
 
-1. **Seuil F-007** : dans `disappearance_needs_replan`, remplacer
-   `>= 3` par `>= 2` ; plus de recalculs, gain parfois nul.
+1. **Recalcul F-033** : dans `freed_cells_need_replan`, remplacer le retour
+   par une condition qui ignore les libérations lointaines ; on retrouve
+   l'ancien comportement non optimal (le test du mur percé échoue).
 2. **Distance** : dans `path_distance`, remplacer `math.hypot` par une somme
    de valeurs absolues ; identique en 4 directions, différente en diagonale.
 3. **Obstacles** : dans `random_obstacle_changes`, ne bloquer que des cases

@@ -34,7 +34,7 @@ python3 tests/run_all.py
 
 Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
 script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 86 tests.
+d'échec. Le total attendu est d'au moins 102 tests.
 
 ## Fenêtre
 
@@ -83,6 +83,16 @@ fichiers prêts :
 
 Les dimensions du scénario doivent correspondre à la grille affichée (100×100).
 
+## Recalcul dynamique
+
+Un obstacle posé sur le chemin l'invalide à l'arrêt et déclenche un recalcul
+pendant l'animation. Depuis F-033, **chaque tick qui libère au moins une case
+recalcule** dès qu'un chemin courant existe : un mur percé peut raccourcir un
+détour sans toucher les voisins du chemin. Un seul recalcul a lieu par tick,
+même si plusieurs cases changent. Mesure sur 100×100, 200 ticks, graine
+20261114 : 2 recalculs (1,93–2,19 ms) avant, 100 recalculs (47,54–52,64 ms)
+après, soit environ 0,5 ms par recalcul.
+
 ## Limite de temps
 
 Le calcul est borné, 100 ms par défaut, réglable de 0 à 1000 ms par le
@@ -92,3 +102,10 @@ quelques expansions supplémentaires. En cas de dépassement, l'interface
 affiche « Temps de calcul dépassé » et trace le meilleur chemin partiel connu ;
 le robot replanifie au pas suivant. Le benchmark utilise volontairement une
 limite beaucoup plus haute pour mesurer les temps réels.
+
+Depuis F-034, un dépassement qui ne laisse **aucun** chemin (poche d'un mur en
+U) relance la recherche avec une limite doublée : plancher 10 ms pour qu'une
+limite de 0 ms progresse, plafond 2000 ms pour borner la boucle. L'interface
+affiche « Limite élargie à X ms » ; si le plafond est atteint sans chemin,
+« Temps de calcul insuffisant ». Un chemin partiel non vide n'est jamais
+relancé. L'indicateur « temps dépassé » décrit le dernier essai.
