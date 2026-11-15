@@ -160,7 +160,7 @@ def test_f014_depart_egal_arrivee():
   assert not at_destination((3, 3), (3, 4))
 
   # Aucun calcul : durée, nœuds et recalcul restent à zéro.
-  path, elapsed, explored, timed_out, replanned = refreshed_path(
+  path, elapsed, explored, timed_out, replanned, _limit = refreshed_path(
       grid, pos, pos, [], 100
   )
   assert path == []

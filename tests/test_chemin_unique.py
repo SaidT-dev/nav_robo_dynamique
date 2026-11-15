@@ -140,7 +140,7 @@ def test_f017_obstacles_aleatoires_gardent_un_seul_etat():
   rng = random.Random(2026)
 
   for _ in range(60):
-    path, _, _, _, replanned = refreshed_path(
+    path, _, _, _, replanned, _limit = refreshed_path(
         grid, stub.robot_pos, stub.end, stub.current_path
     )
     if replanned:

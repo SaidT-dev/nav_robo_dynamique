@@ -62,7 +62,7 @@ def test_f003_defaut_100ms():
 
 def test_f003_refreshed_path_propage_le_depassement():
   grid = make_grid(rows=200, cols=200)
-  path, _elapsed, _explored, timed_out, replanned = refreshed_path(
+  path, _elapsed, _explored, timed_out, replanned, _limit = refreshed_path(
       grid, (0, 0), (199, 199), [], time_limit_ms=0
   )
   assert replanned is True

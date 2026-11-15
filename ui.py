@@ -59,13 +59,16 @@ from simulation import (
         at_destination,
         destination_message,
         freed_cells_need_replan,
+        limit_status,
         next_free_step,
+        no_path_message,
         path_distance,
         path_matches,
         path_pixels,
         random_obstacle_changes,
         random_obstacle_field,
         refreshed_path,
+        search_with_retry,
         timeout_message,
 )
 
@@ -1112,8 +1115,12 @@ class ModernPathfindingUI:
             self._set_latency(callback_start)
             return
 
-        path, elapsed_time, explored, timed_out = runner_for(self.algorithm)(
-                self.grid, self.robot_pos, self.end, self.time_limit_ms
+        path, elapsed_time, explored, timed_out, used_limit = search_with_retry(
+                self.grid,
+                self.robot_pos,
+                self.end,
+                self.time_limit_ms,
+                runner_for(self.algorithm),
         )
         self.calc_time = elapsed_time
         self.explored_nodes = explored
@@ -1124,6 +1131,11 @@ class ModernPathfindingUI:
             self._invalidate_path()
             if not timed_out:
                 self._update_status(path)
+        notice = limit_status(
+                self.time_limit_ms, used_limit, path, timed_out
+        )
+        if notice:
+            self.lbl_status.config(text=notice)
 
         self._set_timed_out(timed_out)
         self.update_metrics_display()
@@ -1151,25 +1163,34 @@ class ModernPathfindingUI:
             if at_destination(self.robot_pos, self.end):
                 self._update_status([])
                 return
-            path, elapsed, explored, timed_out, replanned = refreshed_path(
-                    self.grid,
-                    self.robot_pos,
-                    self.end,
-                    self.current_path,
-                    self.time_limit_ms,
-                    runner_for(self.algorithm),
+            path, elapsed, explored, timed_out, replanned, used_limit = (
+                    refreshed_path(
+                            self.grid,
+                            self.robot_pos,
+                            self.end,
+                            self.current_path,
+                            self.time_limit_ms,
+                            runner_for(self.algorithm),
+                    )
+            )
+            notice = limit_status(
+                    self.time_limit_ms, used_limit, path, timed_out
             )
             if replanned:
                 if not path:
                     self._invalidate_path()
-                    if not timed_out:
+                    if notice or not timed_out:
                         self._update_status(path)
+                    if notice:
+                        self.lbl_status.config(text=notice)
                     self._set_timed_out(timed_out)
                     self._set_latency(callback_start)
                     return
                 self.calc_time = elapsed
                 self.explored_nodes = explored
                 self._apply_path(path)
+                if notice:
+                    self.lbl_status.config(text=notice)
                 self.update_metrics_display()
                 self._set_timed_out(timed_out)
                 self._set_latency(callback_start)
@@ -1198,19 +1219,26 @@ class ModernPathfindingUI:
             self.stop_robot()
             return
 
-        path, elapsed, explored, timed_out, replanned = refreshed_path(
-                self.grid,
-                self.robot_pos,
-                self.end,
-                self.current_path,
-                self.time_limit_ms,
-                runner_for(self.algorithm),
+        path, elapsed, explored, timed_out, replanned, used_limit = (
+                refreshed_path(
+                        self.grid,
+                        self.robot_pos,
+                        self.end,
+                        self.current_path,
+                        self.time_limit_ms,
+                        runner_for(self.algorithm),
+                )
+        )
+        notice = limit_status(
+                self.time_limit_ms, used_limit, path, timed_out
         )
         if replanned:
             if not path:
                 self._invalidate_path()
-                if not timed_out:
+                if notice or not timed_out:
                     self._update_status(path)
+                if notice:
+                    self.lbl_status.config(text=notice)
                 self._set_timed_out(timed_out)
                 self._set_latency(callback_start)
                 self.stop_robot()
@@ -1218,6 +1246,8 @@ class ModernPathfindingUI:
             self.calc_time = elapsed
             self.explored_nodes = explored
             self._apply_path(path)
+            if notice:
+                self.lbl_status.config(text=notice)
             self.update_metrics_display()
             self._set_timed_out(timed_out)
 
@@ -1249,8 +1279,12 @@ class ModernPathfindingUI:
     def recalculate_dynamic_path(self):
         """Recalcule le chemin après un changement d'obstacle pendant l'animation."""
         callback_start = time.perf_counter()
-        path, elapsed, explored, timed_out = runner_for(self.algorithm)(
-                self.grid, self.robot_pos, self.end, self.time_limit_ms
+        path, elapsed, explored, timed_out, used_limit = search_with_retry(
+                self.grid,
+                self.robot_pos,
+                self.end,
+                self.time_limit_ms,
+                runner_for(self.algorithm),
         )
         self.calc_time = elapsed
         self.explored_nodes = explored
@@ -1262,6 +1296,11 @@ class ModernPathfindingUI:
             if not timed_out:
                 self._update_status(path)
             self.stop_robot()
+        notice = limit_status(
+                self.time_limit_ms, used_limit, path, timed_out
+        )
+        if notice:
+            self.lbl_status.config(text=notice)
 
         self._set_timed_out(timed_out)
         self.update_metrics_display()

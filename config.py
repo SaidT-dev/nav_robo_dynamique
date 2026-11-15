@@ -7,6 +7,12 @@ END_CELL = (ROWS - 3, COLS - 3)
 # Borne de calcul par défaut d'A*, en millisecondes (F-003).
 TIME_LIMIT_MS = 100
 
+# Relance après un timeout sans aucun chemin (F-034) : la limite double à
+# chaque essai, avec un plancher de 10 ms (0 ms doublerait à l'infini) et un
+# plafond de 2000 ms (au-delà, on arrête et on prévient l'utilisateur).
+MIN_RETRY_LIMIT_MS = 10
+MAX_RETRY_LIMIT_MS = 2000
+
 # Obstacles aléatoires (F-006) : densité initiale, cases tirées par tick, graine
 # et cadence indépendante de l'animation.
 RANDOM_OBSTACLE_DENSITY = 0.10

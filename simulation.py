@@ -6,12 +6,16 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 
 import math
 
-from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS, cell_center
+from config import (
+    EMPTY,
+    MAX_RETRY_LIMIT_MS,
+    MIN_RETRY_LIMIT_MS,
+    OBSTACLE,
+    PATH,
+    TIME_LIMIT_MS,
+    cell_center,
+)
 from pathfinding import run_astar
-
-# Voisins orthogonaux : mêmes directions que model.neighbors, sans import
-# circulaire (model ne dépend pas de simulation).
-_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 def is_free(grid, cell):
@@ -190,6 +194,68 @@ def freed_cells_need_replan(current_path, freed_cells):
     return bool(current_path) and bool(freed_cells)
 
 
+def next_retry_limit(time_limit_ms):
+    """Limite suivante après un timeout sans chemin (F-034).
+
+  Doublement, plancher MIN_RETRY_LIMIT_MS (une limite de 0 ms doit progresser)
+  et plafond MAX_RETRY_LIMIT_MS. Déjà au plafond : la limite ne bouge plus.
+    """
+    if time_limit_ms >= MAX_RETRY_LIMIT_MS:
+        return time_limit_ms
+    return min(MAX_RETRY_LIMIT_MS, max(2 * time_limit_ms, MIN_RETRY_LIMIT_MS))
+
+
+def search_with_retry(
+        grid,
+        start,
+        end,
+        time_limit_ms=TIME_LIMIT_MS,
+        search=run_astar,
+):
+    """Recherche bornée, relancée sur timeout SANS aucun chemin (F-034).
+
+  Un timeout qui laisse un chemin partiel est utilisable : pas de relance.
+  Un timeout qui ne retourne rien peut venir d'une poche (mur en U) : la
+  limite double jusqu'au plafond MAX_RETRY_LIMIT_MS.
+
+  Retourne (chemin, durée cumulée, nœuds cumulés, timeout du dernier essai,
+  dernière limite utilisée) ; `explored` compte le travail total de tous les
+  essais, ce qui reste borné par le plafond.
+    """
+    limit = time_limit_ms
+    elapsed_total = 0.0
+    explored_total = 0
+    while True:
+        path, elapsed, explored, timed_out = search(grid, start, end, limit)
+        elapsed_total += elapsed
+        explored_total += explored
+        if path or not timed_out:
+            return (
+                    list(path or []),
+                    elapsed_total,
+                    explored_total,
+                    timed_out,
+                    limit,
+            )
+        following = next_retry_limit(limit)
+        if following <= limit:
+            return [], elapsed_total, explored_total, timed_out, limit
+        limit = following
+
+
+def limit_status(time_limit_ms, used_limit, path, timed_out):
+    """Message d'état des relances (F-034), sinon chaîne vide.
+
+  Plafond atteint sans chemin : « Temps de calcul insuffisant ». Sinon, si la
+  limite a été élargie, on l'annonce pour que la démonstration reste lisible.
+    """
+    if timed_out and not path and used_limit >= MAX_RETRY_LIMIT_MS:
+        return "Temps de calcul insuffisant"
+    if used_limit > time_limit_ms:
+        return f"Limite élargie à {used_limit} ms"
+    return ""
+
+
 def refreshed_path(
         grid,
         robot_pos,
@@ -203,19 +269,21 @@ def refreshed_path(
   Si `path` est encore praticable, il est renvoyé tel quel (replanned=False).
   Sinon `search` recalcule depuis `robot_pos` ; en cas d'échec le chemin
   périmé est invalidé et la liste vide est renvoyée (replanned=True).
-  `search` a la signature de `run_astar` (F-015 : A*, BFS, Dijkstra, Greedy).
+  `search` a la signature de `run_astar` (F-015 : A*, BFS, Dijkstra, Greedy)
+  et la relance de F-034 s'applique à chaque calcul.
 
-  Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned).
-  Départ = arrivée : retour immédiat, sans recherche (F-014).
+  Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned,
+  dernière limite utilisée). Départ = arrivée : retour immédiat, sans
+  recherche (F-014).
     """
     if at_destination(robot_pos, end):
-        return [], 0.0, 0, False, False
+        return [], 0.0, 0, False, False, time_limit_ms
     if path and path_is_clear(grid, path):
-        return list(path), 0.0, 0, False, False
+        return list(path), 0.0, 0, False, False, time_limit_ms
 
-    fresh, elapsed, explored, timed_out = search(
-            grid, robot_pos, end, time_limit_ms
+    fresh, elapsed, explored, timed_out, used_limit = search_with_retry(
+            grid, robot_pos, end, time_limit_ms, search
     )
     if fresh:
-        return list(fresh), elapsed, explored, timed_out, True
-    return [], elapsed, explored, timed_out, True
+        return list(fresh), elapsed, explored, timed_out, True, used_limit
+    return [], elapsed, explored, timed_out, True, used_limit
