@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from algorithms import RUNNERS
 from scenario import (
     ScenarioError,
     grid_from_scenario,
@@ -155,6 +156,30 @@ def test_f026_interface_reliee_aux_dialogues():
   assert "Charger…" in source
   assert "Sauvegarder…" in source
   assert "messagebox.showerror" in source
+
+
+def test_n3_dense_depasse_la_limite_courte():
+  """Vérifie que le scénario N3 démontre bien le dépassement de temps (F-003).
+
+  Depuis F-030, A* va beaucoup plus vite : un scénario mal calibré pourrait
+  finir sous la limite de 0 ms et ne plus rien démontrer. On utilise
+  l'algorithme et la limite du fichier, pas de retry (F-034) ici : c'est le
+  calcul borné brut que la démonstration doit montrer.
+  """
+  scenario = load_scenario(SCENARIOS / "n3_dense_limite_courte.json")
+  grid = grid_from_scenario(scenario)
+  path, _elapsed, _explored, timed_out = RUNNERS[scenario["algorithm"]](
+      grid,
+      tuple(scenario["start"]),
+      tuple(scenario["end"]),
+      scenario["time_limit_ms"],
+  )
+  assert scenario["time_limit_ms"] == 0
+  assert timed_out is True, (
+      "N3 doit dépasser sa limite courte malgré F-030 ; "
+      "sinon recalibrer le fichier de scénario"
+  )
+  assert path, "le dépassement doit laisser un chemin partiel"
 
 
 if __name__ == "__main__":

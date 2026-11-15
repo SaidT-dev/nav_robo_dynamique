@@ -370,6 +370,16 @@ Mesures réalisées sur copie exacte de `run_astar` (pas sur l'application), Pyt
 - Correction : restaurer `END` sur l'ancienne case du robot (mode `start`) et `ROBOT` sur la case quittée par l'arrivée (mode `end`).
 - Coût : **S**.
 
+**F-033 — Une case libérée hors des voisins directs n'est jamais exploitée** · P1 · `simulation.py:183-207`, `ui.py:829-843` · **FAIT**
+- Preuve : `disappearance_needs_replan` ne regarde que les voisins directs d'une case libérée ; un mur percé près du robot avec un long détour en cours n'est pas détecté. Le chemin reste valide mais plus long, contraire à « recalcul optimal si nécessaire » de l'énoncé N3.
+- Décision d'équipe : recalculer à chaque tick où au moins une case est libérée, tant qu'un chemin courant existe (voir la mesure avant/après dans `audit/CHANGES.md`).
+- Coût : **S**.
+
+**F-034 — Timeout avec chemin partiel vide : le robot s'arrête dans une poche** · P1 · `ui.py:1203-1219`, `simulation.py:210-238` · **HYPOTHÈSE**
+- Preuve : au timeout, si le chemin partiel est vide, `refreshed_path` invalide le chemin et `move_robot_step` arrête le robot sans progrès, par exemple dans une poche d'un mur en U.
+- Décision d'équipe : relancer la recherche avec une limite plus large, puis s'arrêter avec « Temps de calcul insuffisant » si le plafond est atteint sans chemin.
+- Coût : **S**.
+
 ---
 
 ### Principes
