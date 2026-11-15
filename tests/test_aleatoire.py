@@ -166,7 +166,7 @@ def test_f014_depart_egal_arrivee():
   assert explored == 1
 
   # Message explicite : arrivée immédiate, pas « aucun chemin ».
-  assert destination_message(pos, pos, []) == "✅ Robot déjà à destination"
+  assert destination_message(pos, pos, []) == "Robot déjà à destination"
   assert destination_message((3, 3), (3, 4), []) == no_path_message([])
   assert destination_message((3, 3), (3, 4), [(3, 4)]) == ""
 

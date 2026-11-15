@@ -2,6 +2,7 @@
 
 import random
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 
 from config import (
@@ -53,6 +54,18 @@ from simulation import (
 SIDEBAR_WIDTH = 340
 CHROME_HEIGHT = 190
 
+# Polices disponibles sous Fedora ; la première sert de repli minimal (F-019).
+FONT_CANDIDATES = ("DejaVu Sans", "Noto Sans", "Liberation Sans", "helvetica")
+
+
+def pick_font_family(root):
+  """Première police installée parmi les candidates, sinon `helvetica`."""
+  available = set(tkfont.families(root))
+  for name in FONT_CANDIDATES:
+    if name in available:
+      return name
+  return FONT_CANDIDATES[-1]
+
 
 def screen_cell_size(root, rows=ROWS, cols=COLS):
   """Taille de case qui fait tenir la grille dans l'écran disponible."""
@@ -66,13 +79,13 @@ def cell_style(value):
   if value == OBSTACLE:
     return COLOR_OBSTACLE, ""
   if value == START:
-    return COLOR_START, "🚩"
+    return COLOR_START, "▶"
   if value == END:
-    return COLOR_END, "🎯"
+    return COLOR_END, "◎"
   if value == PATH:
     return COLOR_EMPTY_CELL, ""  # le chemin est porté par la ligne (F-001)
   if value == ROBOT:
-    return COLOR_ROBOT, "🤖"
+    return COLOR_ROBOT, "●"
   return COLOR_EMPTY_CELL, ""
 
 
@@ -86,6 +99,9 @@ class ModernPathfindingUI:
     self.root.geometry("1020x700")
     self.root.config(bg=COLOR_BG_DARK)
     self.root.resizable(False, False)
+
+    # Police choisie une fois, avec repli si la première est absente (F-019).
+    self.font_family = pick_font_family(self.root)
 
     # Taille de case calculée pour que la grille tienne à l'écran.
     self.cell_size = screen_cell_size(self.root)
@@ -135,8 +151,8 @@ class ModernPathfindingUI:
 
     title_label = tk.Label(
         header,
-        text="🤖 NAVIGATION INTELLIGENTE D'UN ROBOT",
-        font=("Segoe UI", 16, "bold"),
+        text="NAVIGATION INTELLIGENTE D'UN ROBOT",
+        font=(self.font_family, 16, "bold"),
         fg=COLOR_ROBOT,
         bg=COLOR_PANEL_BG,
     )
@@ -145,7 +161,7 @@ class ModernPathfindingUI:
     subtitle_label = tk.Label(
         header,
         text="Thème 2 • Recherche A* & Recalcul Temps Réel",
-        font=("Segoe UI", 10),
+        font=(self.font_family, 10),
         fg=COLOR_TEXT_MUTED,
         bg=COLOR_PANEL_BG,
     )
@@ -178,7 +194,7 @@ class ModernPathfindingUI:
     tk.Label(
         sidebar,
         text="MODES D'ÉDITION",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         fg=COLOR_TEXT_MUTED,
         bg=COLOR_PANEL_BG,
     ).pack(anchor="w", pady=(0, 5))
@@ -188,19 +204,19 @@ class ModernPathfindingUI:
 
     self.btn_obs = self.create_styled_button(
         btn_frame,
-        "🧱 Obstacle",
+        "■ Obstacle",
         command=lambda: self.set_mode("obstacle"),
         active=True,
     )
     self.btn_obs.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
     self.btn_start = self.create_styled_button(
-        btn_frame, "🚩 Départ", command=lambda: self.set_mode("start")
+        btn_frame, "▶ Départ", command=lambda: self.set_mode("start")
     )
     self.btn_start.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
     self.btn_end = self.create_styled_button(
-        btn_frame, "🎯 Arrivée", command=lambda: self.set_mode("end")
+        btn_frame, "◎ Arrivée", command=lambda: self.set_mode("end")
     )
     self.btn_end.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
@@ -208,15 +224,15 @@ class ModernPathfindingUI:
     tk.Label(
         sidebar,
         text="SIMULATION & CONTROLE",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         fg=COLOR_TEXT_MUTED,
         bg=COLOR_PANEL_BG,
     ).pack(anchor="w", pady=(5, 5))
 
     btn_calc = tk.Button(
         sidebar,
-        text="⚡ Calculer Itinéraire (A*)",
-        font=("Segoe UI", 10, "bold"),
+        text="Calculer l'itinéraire (A*)",
+        font=(self.font_family, 10, "bold"),
         bg=COLOR_START,
         fg="#11111B",
         activebackground="#89DCEB",
@@ -229,7 +245,7 @@ class ModernPathfindingUI:
     self.btn_move = tk.Button(
         sidebar,
         text="▶ Lancer l'Animation",
-        font=("Segoe UI", 10, "bold"),
+        font=(self.font_family, 10, "bold"),
         bg=COLOR_ROBOT,
         fg="#11111B",
         activebackground="#74C7EC",
@@ -245,7 +261,7 @@ class ModernPathfindingUI:
     tk.Label(
         speed_frame,
         text="Vitesse du Robot :",
-        font=("Segoe UI", 9),
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_PANEL_BG,
     ).pack(side=tk.LEFT)
@@ -272,7 +288,7 @@ class ModernPathfindingUI:
     tk.Label(
         limit_frame,
         text="Limite de calcul (ms) :",
-        font=("Segoe UI", 9),
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_PANEL_BG,
     ).pack(side=tk.LEFT)
@@ -299,10 +315,10 @@ class ModernPathfindingUI:
 
     self.chk_random = tk.Checkbutton(
         random_frame,
-        text="🎲 Obstacles aléatoires",
+        text="Obstacles aléatoires",
         variable=self.random_enabled,
         command=self.toggle_random_obstacles,
-        font=("Segoe UI", 9),
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_PANEL_BG,
         selectcolor=COLOR_CARD_BG,
@@ -317,7 +333,7 @@ class ModernPathfindingUI:
     tk.Label(
         rate_frame,
         text="Cases modifiées / tick :",
-        font=("Segoe UI", 9),
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_PANEL_BG,
     ).pack(side=tk.LEFT)
@@ -343,7 +359,7 @@ class ModernPathfindingUI:
     tk.Label(
         seed_frame,
         text="Graine :",
-        font=("Segoe UI", 9),
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_PANEL_BG,
     ).pack(side=tk.LEFT)
@@ -364,7 +380,7 @@ class ModernPathfindingUI:
     tk.Button(
         seed_frame,
         text="↺",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         bg=COLOR_CARD_BG,
         fg=COLOR_TEXT,
         relief=tk.FLAT,
@@ -376,7 +392,7 @@ class ModernPathfindingUI:
     tk.Label(
         sidebar,
         text="MÉTRIQUES DE PERFORMANCE",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         fg=COLOR_TEXT_MUTED,
         bg=COLOR_PANEL_BG,
     ).pack(anchor="w", pady=(15, 5))
@@ -386,8 +402,8 @@ class ModernPathfindingUI:
 
     self.lbl_time = tk.Label(
         metrics_card,
-        text="⏱️ Temps de calcul : 0.000 ms",
-        font=("Segoe UI", 9),
+        text="Temps de calcul : 0.000 ms",
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_CARD_BG,
         anchor="w",
@@ -398,7 +414,7 @@ class ModernPathfindingUI:
     self.lbl_timeout = tk.Label(
         metrics_card,
         text=" ",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         fg=COLOR_END,
         bg=COLOR_CARD_BG,
         anchor="w",
@@ -407,8 +423,8 @@ class ModernPathfindingUI:
 
     self.lbl_explored = tk.Label(
         metrics_card,
-        text="🔍 Nœuds explorés : 0",
-        font=("Segoe UI", 9),
+        text="Nœuds explorés : 0",
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_CARD_BG,
         anchor="w",
@@ -417,8 +433,8 @@ class ModernPathfindingUI:
 
     self.lbl_length = tk.Label(
         metrics_card,
-        text="📏 Longueur du chemin : 0 cases",
-        font=("Segoe UI", 9),
+        text="Longueur du chemin : 0 cases",
+        font=(self.font_family, 9),
         fg=COLOR_TEXT,
         bg=COLOR_CARD_BG,
         anchor="w",
@@ -429,7 +445,7 @@ class ModernPathfindingUI:
     self.lbl_status = tk.Label(
         sidebar,
         text=" ",
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         fg=COLOR_END,
         bg=COLOR_PANEL_BG,
         anchor="w",
@@ -441,8 +457,8 @@ class ModernPathfindingUI:
     # Réinitialisation
     btn_clear = tk.Button(
         sidebar,
-        text="🗑️ Réinitialiser tout",
-        font=("Segoe UI", 10, "bold"),
+        text="Réinitialiser tout",
+        font=(self.font_family, 10, "bold"),
         bg=COLOR_END,
         fg="#11111B",
         activebackground="#E5C890",
@@ -460,7 +476,7 @@ class ModernPathfindingUI:
     btn = tk.Button(
         parent,
         text=text,
-        font=("Segoe UI", 9, "bold"),
+        font=(self.font_family, 9, "bold"),
         bg=bg_color,
         fg=fg_color,
         relief=tk.FLAT,
@@ -592,7 +608,7 @@ class ModernPathfindingUI:
     self.cell_items = {}
     self.cell_texts = {}
     self.view = {}
-    font = ("Segoe UI", max(6, self.cell_size - 2))
+    font = (self.font_family, max(6, self.cell_size - 2))
     for r in range(ROWS):
       for c in range(COLS):
         x1, y1 = c * self.cell_size, r * self.cell_size
@@ -774,10 +790,10 @@ class ModernPathfindingUI:
     self.update_metrics_display()
 
   def update_metrics_display(self):
-    self.lbl_time.config(text=f"⏱️ Temps de calcul : {self.calc_time:.3f} ms")
-    self.lbl_explored.config(text=f"🔍 Nœuds explorés : {self.explored_nodes}")
+    self.lbl_time.config(text=f"Temps de calcul : {self.calc_time:.3f} ms")
+    self.lbl_explored.config(text=f"Nœuds explorés : {self.explored_nodes}")
     self.lbl_length.config(
-        text=f"📏 Longueur du chemin : {self.path_length} cases"
+        text=f"Longueur du chemin : {self.path_length} cases"
     )
 
   def toggle_robot_movement(self):
@@ -806,7 +822,7 @@ class ModernPathfindingUI:
         self._set_timed_out(timed_out)
 
       self.is_moving = True
-      self.btn_move.config(text="⏹ Arrêter Robot", bg="#FAB387")
+      self.btn_move.config(text="■ Arrêter Robot", bg="#FAB387")
       self.move_robot_step()
     else:
       self.stop_robot()

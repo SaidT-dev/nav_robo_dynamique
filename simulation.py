@@ -83,13 +83,13 @@ def no_path_message(path):
   """Message affiché quand A* n'a trouvé aucun chemin, sinon chaîne vide."""
   if path:
     return ""
-  return "⚠️ Aucun chemin : destination inaccessible"
+  return "Aucun chemin : destination inaccessible"
 
 
 def timeout_message(timed_out):
   """Indicateur affiché quand la limite de calcul est dépassée."""
   if timed_out:
-    return "⏱ Temps de calcul dépassé"
+    return "Temps de calcul dépassé"
   return ""
 
 
@@ -101,7 +101,7 @@ def at_destination(robot_pos, end):
 def destination_message(robot_pos, end, path):
   """Message d'état : arrivée immédiate, sinon absence de chemin (F-014)."""
   if at_destination(robot_pos, end):
-    return "✅ Robot déjà à destination"
+    return "Robot déjà à destination"
   return no_path_message(path)
 
 
