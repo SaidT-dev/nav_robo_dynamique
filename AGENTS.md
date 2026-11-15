@@ -15,6 +15,8 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 
 # Structure
 - `main.py` : point d'entrée (`python3 main.py`) ; crée `tk.Tk`, l'application, lance `mainloop`.
+- `benchmark.py` : benchmark CLI sans Tk (tailles, densités, graine, 20 grilles par cas) ; exporte un CSV ignoré par git et `audit/RESULTATS.md`.
+- `audit/RESULTATS.md` : tableau des mesures (moyenne, écart-type) par taille, densité et algorithme.
 - `ui.py` : tout Tk — fenêtre, canvas, boutons, événements, dessin, animation, replanification.
 - `config.py` : constantes de grille, états de case, palette.
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
