@@ -35,6 +35,7 @@ DEFAULT_MAX_ATTEMPTS = 500
 
 
 def parse_sizes(text):
+    """Convertit « 100x100,200x200 » en liste de tuples (lignes, colonnes)."""
     sizes = []
     for item in text.replace(" ", "").split(","):
         if not item:
@@ -45,6 +46,7 @@ def parse_sizes(text):
 
 
 def parse_densities(text):
+    """Convertit « 0.1,20% » en fractions (0,1 et 0,2)."""
     densities = []
     for item in text.replace(" ", "").replace("%", "").split(","):
         if not item:
@@ -70,6 +72,7 @@ def make_grid(rng, rows, cols, density):
 
 
 def cpu_name():
+    """Nom du processeur lu dans /proc/cpuinfo, avec repli portable."""
     try:
         with open("/proc/cpuinfo", encoding="utf-8") as handle:
             for line in handle:
@@ -81,6 +84,7 @@ def cpu_name():
 
 
 def mean_std(values):
+    """Moyenne et écart-type d'échantillon ; (0, 0) si la liste est vide."""
     if not values:
         return 0.0, 0.0
     if len(values) == 1:
@@ -128,6 +132,7 @@ def run_case(rows, cols, density, rng, grids, time_limit_ms, max_attempts):
 
 
 def write_csv(path, rows):
+    """Écrit les lignes de mesures en CSV, en-tête compris."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
@@ -153,6 +158,7 @@ def write_csv(path, rows):
 
 
 def write_markdown(path, rows, meta):
+    """Écrit audit/RESULTATS.md : contexte machine puis tableau des mesures."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
@@ -212,6 +218,7 @@ def write_markdown(path, rows, meta):
 
 
 def main(argv=None):
+    """Point d'entrée CLI : options, tirages, mesures, export CSV et Markdown."""
     parser = argparse.ArgumentParser(
         description="Benchmark BFS / Dijkstra / Greedy / A* sans Tk."
     )
