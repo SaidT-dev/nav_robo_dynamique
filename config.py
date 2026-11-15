@@ -14,6 +14,12 @@ RANDOM_OBSTACLE_RATE = 2
 RANDOM_OBSTACLE_SEED = 20261114
 RANDOM_TICK_MS = 300
 
+# Réinitialisation complète de l'interface (F-022) : mode d'édition, position
+# du curseur de vitesse et pause correspondante (speed_ms = 550 - curseur).
+DEFAULT_MODE = "obstacle"
+DEFAULT_SPEED_SLIDER = 200
+DEFAULT_SPEED_MS = 350
+
 # Taille de case : la grille doit tenir à l'écran, sans devenir illisible.
 MIN_CELL_SIZE = 4
 CANVAS_MAX_WIDTH = 760

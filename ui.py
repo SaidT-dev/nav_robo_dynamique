@@ -23,6 +23,9 @@ from config import (
     COLOR_TEXT,
     COLOR_TEXT_MUTED,
     COLS,
+    DEFAULT_MODE,
+    DEFAULT_SPEED_MS,
+    DEFAULT_SPEED_SLIDER,
     EMPTY,
     END,
     END_CELL,
@@ -133,11 +136,11 @@ class ModernPathfindingUI:
     self.grid[self.start[0]][self.start[1]] = ROBOT
     self.grid[self.end[0]][self.end[1]] = END
 
-    self.mode = "obstacle"
+    self.mode = DEFAULT_MODE
     self.current_path = []
     self.is_moving = False
     self.animation_id = None
-    self.speed_ms = 200  # Vitesse initiale du robot
+    self.speed_ms = DEFAULT_SPEED_MS  # Vitesse initiale du robot
     self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
     self.timed_out = False
 
@@ -320,7 +323,7 @@ class ModernPathfindingUI:
         length=140,
         command=self.update_speed,
     )
-    self.speed_slider.set(200)
+    self.speed_slider.set(DEFAULT_SPEED_SLIDER)
     self.speed_slider.pack(side=tk.RIGHT)
 
     # Limite de calcul A* (F-003), modifiable à tout moment.
@@ -1148,7 +1151,12 @@ class ModernPathfindingUI:
     self._set_latency(callback_start)
 
   def reset_grid(self):
+    """Réinitialise grille, robot, métriques et contrôles (F-022)."""
     self.stop_robot()
+    if self.random_tick_id:
+      self.root.after_cancel(self.random_tick_id)
+      self.random_tick_id = None
+    self.random_enabled.set(False)
     self.apply_random_seed()
     self.grid = create_grid()
     self.start = START_CELL
@@ -1164,8 +1172,9 @@ class ModernPathfindingUI:
     self.update_metrics_display()
     self.grid[self.start[0]][self.start[1]] = ROBOT
     self.grid[self.end[0]][self.end[1]] = END
+    self.set_mode(DEFAULT_MODE)
+    self.speed_slider.set(DEFAULT_SPEED_SLIDER)
+    self.speed_ms = DEFAULT_SPEED_MS
     self.draw_grid()
     self._update_path_line()
     self.lbl_status.config(text=" ")
-    if self.random_enabled.get():
-      self._seed_random_obstacles()
