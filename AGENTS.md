@@ -38,6 +38,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_rendu.py` : tests F-019 sans fenêtre (police de repli `DejaVu Sans`, symboles non emoji, aucune police Windows dans `ui.py`).
 - `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.
 - `tests/test_run_all.py` : tests F-016 du lanceur (comptage, découverte, propagation d'échec) sans tkinter.
+- `tests/test_reset.py` : tests F-022 sans fenêtre Tk (méthode réelle appelée sur un objet factice : mode, vitesse, aléatoire, messages, métriques).
 - `tests/test_scenarios.py` : tests F-026 sans tkinter (aller-retour JSON, fichier invalide, dimensions, les 3 scénarios, boutons reliés).
 - `DEMO.md` : déroulé de démonstration de 10 minutes (N1, N2, N3, comparaison), plan B par étape.
 - `ORAL.md` : explication des modules, questions probables, modifications en direct et décisions à justifier.
