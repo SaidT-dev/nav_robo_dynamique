@@ -1,0 +1,396 @@
+# Préparation orale — architecture, questions, modifications
+
+Ce document sert à expliquer chaque module en 10 lignes, à répondre aux
+questions probables et à exécuter trois modifications demandées en direct.
+Les numéros de fonctions sont ceux du code actuel.
+
+## `config.py` — constantes partagées
+
+1. Ne contient aucune logique et n'importe pas tkinter : tout module peut le
+   lire.
+2. `ROWS, COLS = 100, 100` fixe la grille par défaut ; `START_CELL` et
+   `END_CELL` fixent les extrémités initiales.
+3. `TIME_LIMIT_MS = 100` est la borne par défaut de la recherche.
+4. Les obstacles aléatoires ont une densité initiale de 10 %, deux cases
+   modifiées par tick et une graine fixe `20261114`.
+5. `RANDOM_TICK_MS = 300` sépare la cadence des obstacles de l'animation.
+6. `MIN_CELL_SIZE`, `CANVAS_MAX_WIDTH`, `CANVAS_MAX_HEIGHT` et `cell_size`
+   garantissent que la grille tient à l'écran.
+7. Les états de case sont des entiers : `EMPTY`, `OBSTACLE`, `START`, `END`,
+   `PATH`, `ROBOT`.
+8. `PATH` reste défini pour compatibilité, mais l'interface ne l'écrit plus
+   (un seul état de chemin, F-017).
+9. La palette « Modern Dark » est centralisée ici, donc modifiable sans
+   toucher au canvas.
+10. Toutes les valeurs sont des constantes de module : une démonstration peut
+    les changer avant de relancer l'application.
+
+## `model.py` — structure de grille
+
+1. Module pur : aucune dépendance à Tk ni à la recherche.
+2. `create_grid()` construit `ROWS` lignes de `COLS` cases `EMPTY`.
+3. `in_bounds(r, c, rows, cols)` reçoit les dimensions en paramètre : une
+   grille de test 5×5 n'utilise pas les globales 100×100.
+4. `neighbors(r, c)` retourne les quatre voisins orthogonaux, sans filtrage
+   des bords.
+5. Le filtrage des bords et des obstacles est fait par l'appelant
+   (`pathfinding.run_astar`).
+6. Les quatre directions sont le choix de base : pas de diagonale, donc pas
+   de coin coupé.
+7. Le coût d'un pas est implicitement 1 ; il n'y a pas de poids de terrain.
+8. La grille est une liste de listes : accès `grid[r][c]` en O(1), parcours
+   complet en O(rows × cols).
+9. Ce module est volontairement minuscule : il isole la convention
+   d'indexation `(ligne, colonne)`.
+10. Toute extension de voisinage doit être faite ici, puis répercutée dans
+    l'heuristique.
+
+## `pathfinding.py` — A* borné
+
+1. `heuristic(a, b)` calcule la distance de Manhattan, admissible et
+   cohérente sur une grille à quatre directions et coût unitaire.
+2. `run_astar(grid, start, end, time_limit_ms)` retourne
+   `(chemin, durée_ms, nœuds_explorés, temps_dépassé)`.
+3. Le tas contient `(f, g, case)` : `f = g + h`.
+4. Une amélioration de `g` pousse une nouvelle entrée ; l'ancienne est
+   ignorée au dépilement si sa clé `g` est obsolète.
+5. `closed` empêche de développer deux fois la même case ; `explored_count`
+   compte les nœuds uniques.
+6. `came_from` permet de reconstruire le chemin ; le départ est exclu et
+   l'arrivée incluse.
+7. L'horloge est lue tous les `TIMEOUT_CHECK_EVERY = 256` nœuds, pas à chaque
+   expansion, pour amortir le coût de `perf_counter`.
+8. À l'expiration, le chemin partiel mène au nœud exploré le plus proche de
+   l'arrivée et le booléen `timed_out` vaut `True`.
+9. Sans chemin, la fonction retourne `None` avec le booléen à `False` si la
+   limite n'a pas été atteinte.
+10. Aucun import Tk : le module est testable sur de grandes grilles en CLI.
+
+## `algorithms.py` — quatre méthodes comparables
+
+1. Toutes les fonctions ont la même signature que `run_astar`, donc
+   interchangeables dans l'interface et le benchmark.
+2. `run_bfs` utilise une file `deque`, marque les cases à l'insertion et
+   trouve le plus court chemin en nombre de pas.
+3. `run_dijkstra` utilise un tas sur `g` ; sur un coût unitaire, il donne la
+   même longueur que BFS et A*.
+4. `run_greedy` utilise un tas sur `h` seule : plus rapide mais sans garantie
+   d'optimalité.
+5. Les quatre implémentations partagent le contrôle de temps tous les 256
+   nœuds.
+6. `RUNNERS` associe un nom affichable à une fonction ; `A*` délègue à
+   `run_astar`.
+7. `runner_for(name)` lève `ValueError` pour un nom inconnu au lieu de
+   retourner silencieusement un algorithme.
+8. A* reste l'algorithme par défaut (`DEFAULT_ALGORITHM`).
+9. Sur coût unitaire, BFS, Dijkstra et A* doivent trouver la même longueur ;
+   Greedy peut être plus long.
+10. Le registre évite de dupliquer le choix d'algorithme dans l'interface.
+
+## `simulation.py` — décisions pures du robot
+
+1. Module sans tkinter : il lit la grille mais ne la modifie jamais.
+2. `is_free` et `path_is_clear` vérifient qu'une case ou tout un chemin reste
+   praticable.
+3. `next_free_step` retourne la prochaine case du chemin si elle est libre,
+   sinon `None`.
+4. `refreshed_path` renvoie le chemin encore valide sans recherche, ou
+   recalcule avec la fonction passée en paramètre.
+5. Son retour est un 5-tuple : chemin, durée, nœuds, timeout, `replanned`.
+6. `path_matches` vérifie que le chemin part d'une case voisine du robot et
+   finit sur l'arrivée.
+7. `path_pixels` convertit cases et position du robot en coordonnées pixels :
+   c'est la source de la ligne unique du canvas.
+8. `path_distance` somme les distances euclidiennes depuis le robot ; sur
+   quatre directions elle égale le nombre de pas.
+9. `random_obstacle_changes` et `random_obstacle_field` tirent les obstacles
+   via un `random.Random` fourni, donc une graine rejoue la même démo.
+10. `disappearance_needs_replan` décide en O(cases libérées) si une case
+    libérée peut raccourcir le chemin, sans lancer A*.
+
+## `ui.py` — interface Tk
+
+1. `ModernPathfindingUI` possède toute la partie Tk : fenêtre, canvas,
+   boutons, événements, animation.
+2. La grille 100×100 est dessinée une fois dans `build_canvas` : un rectangle
+   et un texte par case.
+3. Le chemin est une seule ligne canvas, mise à jour par `coords()` dans
+   `_update_path_line`.
+4. `update_cell` ne redessine une case que si son état a changé.
+5. Les modes « Obstacle », « Départ » et « Arrivée » passent par
+   `modify_cell` ; le glisser ne dessine que des obstacles.
+6. `move_robot_step` avance d'une case, restaure le drapeau au départ et
+   replanifie si le chemin est devenu invalide.
+7. Les métriques distinguent le temps de calcul et la latence du callback
+   complet.
+8. Les obstacles aléatoires utilisent une cadence `after` indépendante et
+   `_after_obstacle_change` pour un seul recalcul par lot.
+9. Les boutons « Charger… » et « Sauvegarder… » utilisent `filedialog`, le
+   module `scenario.py` et `messagebox` en cas d'erreur.
+10. `reset_grid` remet la grille, les positions, les métriques et la graine.
+
+## `main.py` — point d'entrée
+
+1. Le fichier fait moins de vingt lignes et ne contient aucune logique
+   métier.
+2. `main()` crée `tk.Tk()`.
+3. Il instancie `ModernPathfindingUI(root)`.
+4. Il lance `root.mainloop()`.
+5. Le bloc `if __name__ == "__main__"` permet `python3 main.py`.
+6. L'import de `main` ne crée pas de fenêtre : les tests peuvent l'importer.
+7. Toute la construction de l'interface reste dans `ui.py`.
+8. Une erreur de lancement se voit immédiatement dans le terminal.
+9. Le point d'entrée est indépendant des algorithmes et des scénarios.
+10. Il peut être modifié pour changer le titre ou brancher un mode CLI, mais
+    ce n'est pas nécessaire au projet.
+
+## `benchmark.py` — mesures comparatives
+
+1. CLI sans Tk, lançable par `python3 benchmark.py`.
+2. `argparse` expose `--sizes`, `--densities`, `--grids`, `--seed`,
+   `--time-limit`, `--csv` et `--md`.
+3. Les valeurs par défaut sont 100×100, 200×200, 500×500 ; densités 10, 20,
+   30 % ; 20 grilles utilisables par cas ; graine `20261115`.
+4. `make_grid` dégage un carré 3×3 autour du départ et de l'arrivée.
+5. Un BFS préalable vérifie qu'un chemin existe ; les grilles sans chemin
+   sont exclues et comptées.
+6. `run_case` mesure temps, longueur et nœuds pour les quatre algorithmes.
+7. Les timeouts sont comptés séparément et exclus des moyennes de longueur.
+8. Le CSV `benchmark.csv` est ignoré par git ; il sert au traitement local.
+9. `audit/RESULTATS.md` est versionné et contient machine, processeur,
+   Python, graine, moyennes et écarts-types.
+10. Le benchmark utilise une limite haute (10 000 ms) pour mesurer, alors que
+    l'interface garde 100 ms par défaut.
+
+## Les 5 décisions à justifier
+
+### 1. Quatre directions plutôt que huit
+
+Les quatre voisins orthogonaux gardent un coût de pas constant égal à 1, un
+heuristique de Manhattan admissible et aucun passage en diagonale entre deux
+obstacles. Le chemin est plus long qu'en 8 directions, mais il reste simple à
+expliquer, à tester et à animer. Si le jury demande huit directions, il faut
+ajouter les diagonales dans `model.neighbors`, passer à un coût √2 et à
+l'heuristique octile ; sinon Manhattan surestime et A* peut devenir non
+optimal.
+
+### 2. Heuristique de Manhattan
+
+Sur une grille sans diagonale, `|dr| + |dc|` ne surestime jamais le nombre de
+pas restants : elle est admissible, donc A* reste optimal. Elle est aussi
+cohérente, ce qui rend le `closed` sûr. Elle coûte O(1). Avec des diagonales,
+la bonne heuristique serait octile :
+`max(dr, dc) + (√2 − 1) × min(dr, dc)`.
+
+### 3. Seuil de recalcul à la disparition d'un obstacle (F-007)
+
+Recalculer après chaque case libérée coûterait un A* par tick. Une case
+libérée ne peut raccourcir le chemin que si elle touche deux cases du chemin
+(robot compris) séparées d'au moins trois pas : passer par elle coûte deux
+pas, donc le gain n'est positif que si le détour actuel est plus long. Le
+test est géométrique, O(nombre de cases libérées), et un lot de changements
+ne déclenche qu'un seul recalcul. Un écart de deux ne déclenche rien car le
+gain serait nul.
+
+### 4. Limite de 100 ms
+
+N3 exige un temps de calcul borné. 100 ms est la valeur par défaut, lue à
+chaque calcul depuis le curseur (0 à 1000 ms). L'horloge est vérifiée tous
+les 256 nœuds : la borne est souple, avec au plus 256 expansions de
+dépassement. Le benchmark utilise volontairement 10 000 ms pour mesurer les
+temps réels sans troncature ; l'interface, elle, privilégie la réactivité.
+
+### 5. Chemin partiel au timeout
+
+À l'expiration, la recherche ne renvoie pas une liste vide : elle renvoie le
+chemin reconstruit vers le nœud exploré le plus proche de l'arrivée, avec
+`timed_out=True`. L'interface peut ainsi tracer un début de trajet, afficher
+« Temps de calcul dépassé » et laisser le robot replanifier au pas suivant,
+au lieu de bloquer ou de faire disparaître toute information. Ce chemin
+partiel est valide et contigu depuis le départ, mais il n'atteint pas
+forcément l'arrivée.
+
+## Questions probables, module par module
+
+### `config.py`
+
+1. Pourquoi centraliser les constantes plutôt que les mettre dans `ui.py` ?
+2. Pourquoi 100×100 et pas une taille choisie au démarrage ?
+3. Que se passe-t-il si on change `ROWS` sans changer `COLS` ?
+4. Pourquoi une densité de 10 % pour les obstacles aléatoires ?
+5. Pourquoi une graine fixe par défaut ?
+6. Pourquoi `RANDOM_TICK_MS = 300` est-il indépendant de la vitesse du robot ?
+7. Pourquoi `PATH` existe encore alors que l'interface ne l'écrit plus ?
+8. Comment `cell_size` garantit-il que la grille tient à l'écran ?
+9. Les couleurs ont-elles un rôle fonctionnel ?
+10. Peut-on changer la limite de temps sans recompiler ?
+
+### `model.py`
+
+1. Pourquoi `neighbors` ne filtre-t-il pas les bords lui-même ?
+2. Pourquoi `in_bounds` reçoit-il `rows` et `cols` au lieu de lire `config` ?
+3. Pourquoi une liste de listes plutôt qu'un tableau NumPy ?
+4. Quel est le coût mémoire d'une grille 100×100 ? 500×500 ?
+5. Pourquoi l'indexation est-elle `(ligne, colonne)` et pas `(x, y)` ?
+6. Comment ajouterait-on des diagonales sans casser A* ?
+7. Pourquoi le coût d'un pas n'est-il pas stocké dans la case ?
+8. Que se passe-t-il si une grille n'est pas rectangulaire ?
+9. Pourquoi `create_grid` ne place-t-il pas le départ et l'arrivée ?
+10. Quels tests couvrent les bornes de la grille ?
+
+### `pathfinding.py`
+
+1. Pourquoi Manhattan est-elle admissible ici ?
+2. Pourquoi Manhattan est-elle cohérente, et pourquoi cela autorise-t-il le
+   `closed` ?
+3. Pourquoi le tas contient-il `(f, g, case)` et pas seulement `(f, case)` ?
+4. Comment les doublons obsolètes sont-ils éliminés ?
+5. Pourquoi `f_score` n'existe-t-il plus ?
+6. Que compte exactement `explored_count` ?
+7. Pourquoi vérifier l'horloge tous les 256 nœuds ?
+8. La borne de 100 ms est-elle stricte ?
+9. Que contient le chemin partiel renvoyé au timeout ?
+10. Pourquoi le départ est-il exclu du chemin et l'arrivée incluse ?
+
+### `algorithms.py`
+
+1. Pourquoi BFS, Dijkstra et A* donnent-ils la même longueur sur coût
+   unitaire ?
+2. Quelle est la complexité de BFS, Dijkstra, A* et Greedy ?
+3. Pourquoi Greedy peut-il être non optimal ?
+4. Pourquoi Greedy reste-t-il utilisable dans l'interface ?
+5. Comment le timeout est-il partagé entre les quatre algorithmes ?
+6. Pourquoi `A*` délègue-t-il à `run_astar` au lieu d'être réimplémenté ?
+7. Que fait `runner_for` sur un nom inconnu ?
+8. Pourquoi BFS marque-t-il les cases à l'insertion et pas au dépilement ?
+9. Comment ajouter un cinquième algorithme sans toucher à l'interface ?
+10. Comment les tests vérifient-ils l'égalité des longueurs ?
+
+### `simulation.py`
+
+1. Pourquoi ce module ne modifie-t-il jamais la grille ?
+2. Pourquoi `refreshed_path` renvoie-t-il cinq valeurs ?
+3. Quand un recalcul est-il évité ?
+4. Pourquoi `path_matches` vérifie-t-il aussi le voisinage du robot ?
+5. Comment la ligne du chemin est-elle construite ?
+6. Pourquoi la distance géométrique part-elle du robot ?
+7. Comment la graine rend-elle les obstacles reproductibles ?
+8. Pourquoi bloquer et libérer le même nombre de cases par tick ?
+9. Pourquoi le seuil de raccourcissement est-il de trois pas ?
+10. Que se passe-t-il si le robot est déjà sur l'arrivée ?
+
+### `ui.py`
+
+1. Pourquoi dessiner la grille une seule fois plutôt qu'à chaque pas ?
+2. Pourquoi une seule ligne canvas pour le chemin ?
+3. Pourquoi `update_cell` compare-t-il l'ancien état ?
+4. Comment l'animation est-elle planifiée sans bloquer Tk ?
+5. Comment un obstacle posé sur le chemin est-il traité à l'arrêt et en
+   marche ?
+6. Pourquoi les obstacles aléatoires ont-ils leur propre minuterie ?
+7. Comment les métriques séparent-elles calcul et latence ?
+8. Comment les scénarios sont-ils chargés sans bloquer l'interface ?
+9. Que se passe-t-il si un scénario a de mauvaises dimensions ?
+10. Pourquoi `reset_grid` remet-il la graine à sa valeur initiale ?
+
+### `main.py`
+
+1. Pourquoi un fichier séparé pour trois lignes ?
+2. Pourquoi `mainloop` est-il le seul appel bloquant ?
+3. Peut-on lancer l'application depuis un notebook ?
+4. Comment tester l'application sans ouvrir de fenêtre ?
+5. Où ajouterait-on une option `--scenario` en ligne de commande ?
+6. Pourquoi le titre est-il dans `ui.py` et pas dans `main.py` ?
+7. Que se passe-t-il si tkinter n'est pas installé ?
+8. Pourquoi ne pas créer le `Tk` à l'import ?
+9. Comment fermer proprement les minuteries `after` à la fermeture ?
+10. Le point d'entrée dépend-il des algorithmes ?
+
+### `benchmark.py`
+
+1. Pourquoi un benchmark séparé de l'interface ?
+2. Pourquoi 20 grilles utilisables et pas 20 tirages ?
+3. Pourquoi exclure les grilles sans chemin ?
+4. Pourquoi une limite de 10 000 ms dans le benchmark ?
+5. Pourquoi la graine est-elle fixe ?
+6. Pourquoi mesurer temps, longueur et nœuds séparément ?
+7. Pourquoi compter les timeouts à part ?
+8. Pourquoi le CSV est-il ignoré par git et le Markdown versionné ?
+9. Comment les moyennes et écarts-types sont-ils calculés ?
+10. Comment reproduire les résultats sur une autre machine ?
+
+## Trois modifications probables en direct
+
+### `config.py`
+
+1. **Limite par défaut** : modifier `TIME_LIMIT_MS` (100 → 250), relancer
+   `main.py` ; le curseur garde 0–1000 ms.
+2. **Densité aléatoire** : modifier `RANDOM_OBSTACLE_DENSITY` (0.10 → 0.20),
+   recharger un scénario ou réinitialiser.
+3. **Taille de grille** : modifier `ROWS, COLS` (100 → 60) ; `screen_cell_size`
+   recalcule la taille des cases au démarrage.
+
+### `model.py`
+
+1. **Voisinage** : ajouter une fonction `neighbors8(r, c)` avec les quatre
+   diagonales, sans la brancher, pour montrer la structure.
+2. **Ordre des voisins** : changer l'ordre dans `neighbors` ; A* reste
+   optimal, mais l'ordre d'exploration et les nœuds explorés changent.
+3. **Bornes** : ajouter un paramètre `margin=0` à `in_bounds` et vérifier
+   qu'aucun test ne régresse.
+
+### `pathfinding.py`
+
+1. **Heuristique** : remplacer le corps de `heuristic` par `return 0` :
+   A* devient uniforme comme Dijkstra ; la longueur reste optimale, les
+   nœuds explorés augmentent.
+2. **Fréquence du timeout** : passer `TIMEOUT_CHECK_EVERY` de 256 à 64 ;
+   la borne devient plus précise, avec plus d'appels d'horloge.
+3. **Chemin** : inclure le départ dans `_reconstruct` ; expliquer que cela
+   casse l'affichage et les tests, donc à ne pas faire sans adapter les
+   appelants.
+
+### `algorithms.py`
+
+1. **Nouvel algorithme** : ajouter `run_dfs` et l'inscrire dans `RUNNERS`
+   sous `"DFS"` ; il n'est pas optimal mais illustre le registre.
+2. **Greedy** : ajouter `g` comme second critère du tas dans `run_greedy`
+   pour départager les ex æquo ;
+3. **BFS** : remplacer `neighbors` par `neighbors8` dans `run_bfs` ; la
+   longueur ne sera plus comparable aux autres sans coût √2.
+
+### `simulation.py`
+
+1. **Seuil F-007** : dans `disappearance_needs_replan`, remplacer
+   `>= 3` par `>= 2` ; plus de recalculs, gain parfois nul.
+2. **Distance** : dans `path_distance`, remplacer `math.hypot` par une somme
+   de valeurs absolues ; identique en 4 directions, différente en diagonale.
+3. **Obstacles** : dans `random_obstacle_changes`, ne bloquer que des cases
+   et ne plus en libérer ; la densité augmente à chaque tick.
+
+### `ui.py`
+
+1. **Vitesse** : dans `update_speed`, changer la formule
+   `550 - int(val)` pour modifier la plage de vitesse.
+2. **Couleur du chemin** : modifier `COLOR_PATH` dans `config.py`, ou
+   `_update_path_line` pour changer l'épaisseur de la ligne.
+3. **Scénarios** : dans `apply_scenario`, accepter une grille de dimensions
+   différentes exigerait de reconstruire le canvas et la géométrie ; montrer
+   pourquoi le refus actuel est volontaire.
+
+### `main.py`
+
+1. **Titre** : déplacer ou modifier le `root.title(...)` dans `main()` plutôt
+   que dans `__init__`.
+2. **Fenêtre** : ajouter `root.geometry(...)` avant l'instanciation pour
+   forcer une taille.
+3. **Erreurs Tk** : brancher `root.report_callback_exception` sur une
+   fonction qui écrit l'erreur dans le terminal.
+
+### `benchmark.py`
+
+1. **Nombre de grilles** : changer `DEFAULT_GRIDS` de 20 à 5 pour un essai
+   rapide.
+2. **Tailles** : changer `DEFAULT_SIZES` pour ajouter `1000x1000`.
+3. **Sortie** : changer `--md` ou `--csv` pour écrire ailleurs ; le CSV est
+   ignoré par git, le Markdown est versionné.
