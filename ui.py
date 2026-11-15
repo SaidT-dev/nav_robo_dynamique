@@ -100,7 +100,7 @@ class ModernPathfindingUI:
     self.end = END_CELL
     self.robot_pos = self.start
 
-    self.grid[self.start[0]][self.start[1]] = START
+    self.grid[self.start[0]][self.start[1]] = ROBOT
     self.grid[self.end[0]][self.end[1]] = END
 
     self.mode = "obstacle"
@@ -679,15 +679,19 @@ class ModernPathfindingUI:
     elif self.mode == "start":
       if self.grid[r][c] != END and not self.is_moving:
         old_cell = self.start
+        old_robot = self.robot_pos
         self.grid[old_cell[0]][old_cell[1]] = EMPTY
+        if old_robot != old_cell:
+          self.grid[old_robot[0]][old_robot[1]] = EMPTY
+          changed.add(old_robot)
         self.start = (r, c)
         self.robot_pos = (r, c)
-        self.grid[r][c] = START
+        self.grid[r][c] = ROBOT
         changed.update({old_cell, (r, c)})
         if not path_matches(self.current_path, self.robot_pos, self.end):
           self._invalidate_path()
     elif self.mode == "end":
-      if self.grid[r][c] != START and not self.is_moving:
+      if (r, c) != self.start and not self.is_moving:
         old_cell = self.end
         self.grid[old_cell[0]][old_cell[1]] = EMPTY
         self.end = (r, c)
@@ -850,7 +854,11 @@ class ModernPathfindingUI:
     self.current_path.pop(0)
 
     old_r, old_c = self.robot_pos
-    if (old_r, old_c) != self.start:
+    if (old_r, old_c) == self.start:
+      # Le drapeau revient sur la case de départ libérée (F-018).
+      self.grid[old_r][old_c] = START
+      self.update_cell(old_r, old_c)
+    else:
       self.grid[old_r][old_c] = EMPTY
       self.update_cell(old_r, old_c)
 
@@ -893,7 +901,7 @@ class ModernPathfindingUI:
     self.path_length = 0
     self._set_timed_out(False)
     self.update_metrics_display()
-    self.grid[self.start[0]][self.start[1]] = START
+    self.grid[self.start[0]][self.start[1]] = ROBOT
     self.grid[self.end[0]][self.end[1]] = END
     self.draw_grid()
     self._update_path_line()
