@@ -41,6 +41,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_reset.py` : tests F-022 sans fenêtre Tk (méthode réelle appelée sur un objet factice : mode, vitesse, aléatoire, messages, métriques).
 - `tests/test_scenarios.py` : tests F-026 sans tkinter (aller-retour JSON, fichier invalide, dimensions, les 3 scénarios, boutons reliés).
 - `DEMO.md` : déroulé de démonstration de 10 minutes (N1, N2, N3, comparaison), plan B par étape.
+- `README.md` : prérequis, lancement, tests, benchmark, structure, scénarios, limite de temps.
 - `ORAL.md` : explication des modules, questions probables, modifications en direct et décisions à justifier.
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 

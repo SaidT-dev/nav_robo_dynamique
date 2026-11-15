@@ -1,0 +1,85 @@
+# Navigation d'un robot dans un environnement dynamique
+
+Projet Master 1 — algorithmique avancée (thème 2). Grille 100×100, robot,
+destination, obstacles fixes ou aléatoires, chemin tracé par une ligne et
+recalculé quand un obstacle le bloque. A* est l'algorithme par défaut ; BFS,
+Dijkstra et Greedy sont comparables dans l'interface.
+
+## Prérequis
+
+- Python 3 (testé avec Python 3.14).
+- Tkinter, inclus dans Python mais parfois séparé sous Linux.
+
+Fedora :
+
+```fish
+sudo dnf install python3-tkinter
+```
+
+Debian/Ubuntu : `sudo apt install python3-tk`.
+
+Aucune dépendance externe (pas de pip).
+
+## Lancement
+
+```fish
+python3 main.py
+```
+
+## Tests
+
+```fish
+python3 tests/run_all.py
+```
+
+Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
+script affiche les tests passés par fichier, le total, et retourne 1 en cas
+d'échec. Le total attendu est d'au moins 75 tests.
+
+## Benchmark
+
+```fish
+python3 benchmark.py
+```
+
+Sans Tk : tailles, densités, graine et nombre de grilles sont paramétrables
+(`python3 benchmark.py --help`). Écrit `benchmark.csv` (ignoré par git) et
+`audit/RESULTATS.md`. Durée typique : environ 75 s.
+
+## Structure
+
+- `main.py` : point d'entrée, crée la fenêtre Tk et lance la boucle.
+- `config.py` : constantes de grille, états de case, palette, réglages par défaut.
+- `model.py` : grille et voisins, sans Tk.
+- `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps.
+- `algorithms.py` : BFS, Dijkstra, Greedy, A* et registre `RUNNERS`.
+- `simulation.py` : décisions pures du robot (chemins, obstacles, messages).
+- `scenario.py` : lecture et validation du format JSON de scénario.
+- `ui.py` : fenêtre, canvas, boutons, dessin, animation, replanification.
+- `benchmark.py` : mesures comparatives en ligne de commande.
+- `scenarios/` : trois scénarios de soutenance (`*.json`).
+- `tests/` : tests sans Tk et lanceur `tests/run_all.py`.
+- `audit/` : audit des constats, journal des lots, résultats du benchmark.
+- `DEMO.md` : déroulé de démonstration de 10 minutes.
+- `ORAL.md` : explications, questions probables, décisions à justifier.
+
+## Scénarios
+
+Boutons « Charger… » et « Sauvegarder… » dans le panneau de droite. Trois
+fichiers prêts :
+
+- `scenarios/n1_mur_fixe.json` : N1, mur fixe.
+- `scenarios/n2_aleatoire_graine.json` : N2, obstacles aléatoires reproductibles (graine).
+- `scenarios/n3_dense_limite_courte.json` : N3, grille dense et limite de calcul courte.
+
+Les dimensions du scénario doivent correspondre à la grille affichée (100×100).
+
+## Limite de temps
+
+Le calcul est borné, 100 ms par défaut, réglable de 0 à 1000 ms par le
+curseur « Limite de calcul ». La borne est vérifiée tous les 256 nœuds : elle
+n'est donc pas stricte à la milliseconde, et un dépassement peut coûter
+quelques expansions supplémentaires. En cas de dépassement, l'interface
+affiche « Temps de calcul dépassé » et trace le meilleur chemin partiel connu ;
+le robot replanifie au pas suivant. Le benchmark utilise volontairement une
+limite beaucoup plus haute pour mesurer les temps réels.
