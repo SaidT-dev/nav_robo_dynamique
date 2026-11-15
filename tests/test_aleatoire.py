@@ -117,6 +117,27 @@ def test_f006_taux_zero_aucun_changement():
     assert frees == []
 
 
+def test_f031_tirage_independant_de_la_position_du_robot():
+  # Deux positions de robot différentes, même graine et même grille : les
+  # cases tirées doivent être les mêmes, hors robot et arrivée.
+  obstacles = [(1, c) for c in range(0, 10, 2)] + [(2, c) for c in range(1, 10)]
+  grid = make_grid(rows=10, cols=10, obstacles=obstacles, start=(0, 0), end=(0, 9))
+  end = (0, 9)
+  first_robot, second_robot = (4, 4), (8, 1)
+
+  blocks_a, frees_a = random_obstacle_changes(
+      grid, first_robot, end, random.Random(123), 5
+  )
+  blocks_b, frees_b = random_obstacle_changes(
+      grid, second_robot, end, random.Random(123), 5
+  )
+
+  assert set(blocks_a) - {first_robot} == set(blocks_b) - {second_robot}
+  assert set(frees_a) == set(frees_b)
+  assert first_robot not in blocks_a and second_robot not in blocks_b
+  assert end not in blocks_a and end not in blocks_b
+
+
 def test_f007_recalcul_seulement_si_raccourci():
   # Détour autour de (1, 2) : le débloquer relie le robot à (2, 2) en 2 pas
   # au lieu de 6, donc un recalcul est utile.

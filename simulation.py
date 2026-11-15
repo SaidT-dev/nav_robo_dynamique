@@ -127,11 +127,13 @@ def destination_message(robot_pos, end, path):
 def random_obstacle_changes(grid, robot_pos, end, rng, rate):
     """Changements d'un tick d'obstacles aléatoires (F-006), sans Tk.
 
-  `rate` est le nombre de cases tirées par catégorie et par tick. Retourne
-  `(cases à bloquer, cases à libérer)` : `rate` cases libres deviennent des
-  obstacles et `rate` obstacles redeviennent libres. Le robot et l'arrivée ne
-  sont jamais choisis. Tous les tirages passent par `rng`, donc une même
-  graine (`random.Random(graine)`) produit la même suite de changements.
+   `rate` est le nombre de cases tirées par catégorie et par tick. Retourne
+   `(cases à bloquer, cases à libérer)` : `rate` cases libres deviennent des
+   obstacles et `rate` obstacles redeviennent libres. Le tirage porte sur la
+   liste complète (robot et arrivée compris) ; ces deux cases sont ensuite
+   écartées du résultat, donc le tirage ne dépend pas de la position du robot.
+   Tous les tirages passent par `rng`, donc une même graine
+   (`random.Random(graine)`) produit la même suite de changements.
     """
     count = int(rate)
     if count <= 0:
@@ -141,15 +143,22 @@ def random_obstacle_changes(grid, robot_pos, end, rng, rate):
     blocked_cells = []
     for r, row in enumerate(grid):
         for c, value in enumerate(row):
-            if (r, c) == tuple(robot_pos) or (r, c) == tuple(end):
-                continue
-            if value in (EMPTY, PATH):
-                free_cells.append((r, c))
-            elif value == OBSTACLE:
+            if value == OBSTACLE:
                 blocked_cells.append((r, c))
+            else:
+                free_cells.append((r, c))
 
-    to_block = rng.sample(free_cells, min(count, len(free_cells)))
-    to_free = rng.sample(blocked_cells, min(count, len(blocked_cells)))
+    protected = {tuple(robot_pos), tuple(end)}
+    to_block = [
+            cell
+            for cell in rng.sample(free_cells, min(count, len(free_cells)))
+            if cell not in protected
+    ]
+    to_free = [
+            cell
+            for cell in rng.sample(blocked_cells, min(count, len(blocked_cells)))
+            if cell not in protected
+    ]
     return to_block, to_free
 
 

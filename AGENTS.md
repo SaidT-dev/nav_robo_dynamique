@@ -33,7 +33,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 100x100, chemin partiel contigu, défaut 100 ms, message de dépassement).
 - `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
-- `tests/test_aleatoire.py` : tests F-006/F-007/F-014 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).
+- `tests/test_aleatoire.py` : tests F-006/F-007/F-014/F-031 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, tirage indépendant de la position du robot, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).
 - `tests/test_chemin_unique.py` : tests F-017 sans fenêtre Tk (aucune case PATH après recalcul, invalidation, déplacement du départ, obstacles aléatoires).
 - `tests/test_rendu.py` : tests F-019 sans fenêtre (police de repli `DejaVu Sans`, symboles non emoji, aucune police Windows dans `ui.py`).
 - `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.
