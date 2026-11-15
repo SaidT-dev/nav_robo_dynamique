@@ -72,6 +72,8 @@ class StubUI:
     self.is_moving = False
     self.mode = "start"
     self.cell_size = 8
+    self.offset_x = 0
+    self.offset_y = 0
     self.canvas = FakeCanvas()
     self.path_line = object()
     self.lbl_status = FakeLabel()

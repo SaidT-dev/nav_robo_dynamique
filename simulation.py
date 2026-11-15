@@ -6,7 +6,7 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 
 import math
 
-from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS
+from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS, cell_center
 from pathfinding import run_astar
 
 # Voisins orthogonaux : mêmes directions que model.neighbors, sans import
@@ -48,11 +48,11 @@ def next_free_step(grid, path):
     return path[0] if is_free(grid, path[0]) else None
 
 
-def path_pixels(path, robot_pos, cell_size):
+def path_pixels(path, robot_pos, cell_size, offset_x=0, offset_y=0):
     """Points pixels de la ligne : centre du robot puis centres des cases.
 
   Retourne une liste vide si le chemin est vide, ce qui permet de masquer
-  la ligne sans la recréer.
+  la ligne sans la recréer. Le décalage (F-029) suit le centrage de la grille.
     """
     if not path:
         return []
@@ -60,8 +60,9 @@ def path_pixels(path, robot_pos, cell_size):
     for cell in path:
         if cell != cells[-1]:
             cells.append(cell)
-    half = cell_size / 2
-    return [(c * cell_size + half, r * cell_size + half) for r, c in cells]
+    return [
+            cell_center(r, c, cell_size, offset_x, offset_y) for r, c in cells
+    ]
 
 
 def path_matches(path, robot_pos, end):

@@ -17,12 +17,12 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `main.py` : point d'entrée (`python3 main.py`) ; crée `tk.Tk`, l'application, lance `mainloop`.
 - `benchmark.py` : benchmark CLI sans Tk (tailles, densités, graine, 20 grilles par cas) ; exporte un CSV ignoré par git et `audit/RESULTATS.md`.
 - `audit/RESULTATS.md` : tableau des mesures (moyenne, écart-type) par taille, densité et algorithme.
-- `ui.py` : tout Tk — fenêtre, canvas, boutons, événements, dessin, animation, replanification.
-- `config.py` : constantes de grille, états de case, palette.
+- `ui.py` : tout Tk — fenêtre redimensionnable et maximisable, barre latérale fixe de 220 px avec défilement vertical, canvas de grille extensible, boutons, événements, dessin, animation, replanification. `<Configure>` temporisé 150 ms ; reconstruction seulement si la taille de case ou les marges changent ; conversions avec taille et décalage courants.
+- `config.py` : constantes de grille, états de case, palette. Géométrie redimensionnable : `fit_cells` (taille entière + marges de centrage), `cell_center`, `pixel_to_cell`, `symbols_visible`, `MIN_CELL_SIZE`, `SYMBOL_MIN_CELL_SIZE`, `SIDEBAR_WIDTH`, `MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`.
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
 - `pathfinding.py` : heuristique et A* sans import tkinter ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
 - `algorithms.py` : BFS, Dijkstra, Greedy et A* derrière la même signature que `run_astar` ; registre `RUNNERS`, défaut A*.
-- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels`, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
+- `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels` avec décalage optionnel, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
 - `scenario.py` : lecture, écriture et validation du format JSON de scénario (dimensions, obstacles, départ, arrivée, graine, algorithme, limite de temps, obstacles aléatoires) ; aucune dépendance Tk.
 - `scenarios/` : trois scénarios prêts pour la soutenance (N1 mur fixe, N2 aléatoire avec graine, N3 dense avec limite courte).
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
@@ -40,6 +40,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_run_all.py` : tests F-016 du lanceur (comptage, découverte, propagation d'échec) sans tkinter.
 - `tests/test_reset.py` : tests F-022 sans fenêtre Tk (méthode réelle appelée sur un objet factice : mode, vitesse, aléatoire, messages, métriques).
 - `tests/test_scenarios.py` : tests F-026 sans tkinter (aller-retour JSON, fichier invalide, dimensions, les 3 scénarios, boutons reliés).
+- `tests/test_redimensionnement.py` : tests F-029 sans tkinter (`fit_cells` fenêtre carrée/large/haute/très petite, grilles 100x100 et 500x500, marges jamais négatives, `pixel_to_cell` avec décalage, aller-retour case/pixel, décalage de `path_pixels`, seuil des symboles).
 - `DEMO.md` : déroulé de démonstration de 10 minutes (N1, N2, N3, comparaison), plan B par étape.
 - `README.md` : prérequis, lancement, tests, benchmark, structure, scénarios, limite de temps.
 - `ORAL.md` : explication des modules, questions probables, modifications en direct et décisions à justifier.

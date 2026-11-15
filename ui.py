@@ -29,6 +29,8 @@ from config import (
         EMPTY,
         END,
         END_CELL,
+        MIN_WINDOW_HEIGHT,
+        MIN_WINDOW_WIDTH,
         OBSTACLE,
         PATH,
         RANDOM_OBSTACLE_DENSITY,
@@ -37,10 +39,13 @@ from config import (
         RANDOM_TICK_MS,
         ROBOT,
         ROWS,
+        SIDEBAR_WIDTH,
         START,
         START_CELL,
         TIME_LIMIT_MS,
-        cell_size,
+        fit_cells,
+        pixel_to_cell,
+        symbols_visible,
 )
 from model import create_grid
 from scenario import (
@@ -64,9 +69,9 @@ from simulation import (
         timeout_message,
 )
 
-# Chrome de la fenêtre : panneau latéral et en-tête (pixels).
-SIDEBAR_WIDTH = 340
+# Chrome de la fenêtre : en-tête (pixels) et attente avant reconstruction.
 CHROME_HEIGHT = 190
+RESIZE_DEBOUNCE_MS = 150
 
 # Dossier proposé par les boîtes de dialogue de scénarios (F-026).
 SCENARIO_DIR = Path(__file__).resolve().parent / "scenarios"
@@ -82,13 +87,6 @@ def pick_font_family(root):
         if name in available:
             return name
     return FONT_CANDIDATES[-1]
-
-
-def screen_cell_size(root, rows=ROWS, cols=COLS):
-    """Taille de case qui fait tenir la grille dans l'écran disponible."""
-    max_width = max(200, root.winfo_screenwidth() - SIDEBAR_WIDTH)
-    max_height = max(200, root.winfo_screenheight() - CHROME_HEIGHT)
-    return cell_size(rows, cols, max_width, max_height)
 
 
 def cell_style(value):
@@ -116,17 +114,25 @@ class ModernPathfindingUI:
         )
         self.root.geometry("1020x700")
         self.root.config(bg=COLOR_BG_DARK)
-        self.root.resizable(False, False)
+        self.root.resizable(True, True)
+        self.root.minsize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 
         # Police choisie une fois, avec repli si la première est absente (F-019).
         self.font_family = pick_font_family(self.root)
 
-        # Taille de case calculée pour que la grille tienne à l'écran.
-        self.cell_size = screen_cell_size(self.root)
-        self.root.geometry(
-                f"{self.cell_size * COLS + SIDEBAR_WIDTH}x"
-                f"{self.cell_size * ROWS + CHROME_HEIGHT}"
-        )
+        # F-029 : géométrie initiale estimée depuis l'écran ; elle est recalculée
+        # sur chaque <Configure> du canvas (taille entière + marges de centrage).
+        self.cell_size = fit_cells(
+                max(200, self.root.winfo_screenwidth() - SIDEBAR_WIDTH),
+                max(200, self.root.winfo_screenheight() - CHROME_HEIGHT),
+                ROWS,
+                COLS,
+        )[0]
+        self.offset_x = 0
+        self.offset_y = 0
+        self._resize_job = None
+        self._pending_canvas_size = None
+        self.rebuild_ms = 0.0
 
         # Grille de données
         self.grid = create_grid()
@@ -194,24 +200,60 @@ class ModernPathfindingUI:
         body = tk.Frame(self.root, bg=COLOR_BG_DARK, padx=15, pady=15)
         body.pack(fill=tk.BOTH, expand=True)
 
-        # --- CANVAS (GRILLE) ---
-        grid_frame = tk.Frame(body, bg=COLOR_GRID_BORDER, bd=2, relief=tk.FLAT)
-        grid_frame.pack(side=tk.LEFT, padx=(0, 15))
+        # --- ZONE DE GRILLE : occupe tout l'espace restant (F-029) ---
+        self.grid_frame = tk.Frame(body, bg=COLOR_GRID_BORDER, bd=2, relief=tk.FLAT)
+        self.grid_frame.pack(
+                side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 15)
+        )
 
         self.canvas = tk.Canvas(
-                grid_frame,
-                width=COLS * self.cell_size,
-                height=ROWS * self.cell_size,
+                self.grid_frame,
                 bg=COLOR_EMPTY_CELL,
                 highlightthickness=0,
         )
-        self.canvas.pack()
+        self.canvas.pack(fill=tk.BOTH, expand=True)
         self.canvas.bind("<Button-1>", self.on_click)
         self.canvas.bind("<B1-Motion>", self.on_drag)
+        self.canvas.bind("<Configure>", self.on_canvas_configure)
 
-        # --- PANNEAU DE CONTRÔLE SUR LE CÔTÉ ---
-        sidebar = tk.Frame(body, bg=COLOR_PANEL_BG, width=320, padx=15, pady=15)
-        sidebar.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+        # --- PANNEAU FIXE, DÉFILEMENT VERTICAL SI BESOIN (F-029) ---
+        sidebar_outer = tk.Frame(body, bg=COLOR_PANEL_BG, width=SIDEBAR_WIDTH)
+        sidebar_outer.pack(side=tk.RIGHT, fill=tk.Y)
+        sidebar_outer.pack_propagate(False)
+
+        self.sidebar_canvas = tk.Canvas(
+                sidebar_outer,
+                bg=COLOR_PANEL_BG,
+                highlightthickness=0,
+                width=SIDEBAR_WIDTH,
+        )
+        sidebar_scroll = ttk.Scrollbar(
+                sidebar_outer,
+                orient=tk.VERTICAL,
+                command=self.sidebar_canvas.yview,
+        )
+        sidebar_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.sidebar_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.sidebar_canvas.configure(yscrollcommand=sidebar_scroll.set)
+
+        sidebar = tk.Frame(
+                self.sidebar_canvas, bg=COLOR_PANEL_BG, padx=10, pady=10
+        )
+        sidebar_id = self.sidebar_canvas.create_window(
+                (0, 0), window=sidebar, anchor="nw"
+        )
+        sidebar.bind(
+                "<Configure>",
+                lambda _event: self.sidebar_canvas.configure(
+                        scrollregion=self.sidebar_canvas.bbox("all")
+                ),
+        )
+        self.sidebar_canvas.bind(
+                "<Configure>",
+                lambda event: self.sidebar_canvas.itemconfig(
+                        sidebar_id, width=event.width
+                ),
+        )
 
         # Mode Édition
         tk.Label(
@@ -261,7 +303,7 @@ class ModernPathfindingUI:
                 font=(self.font_family, 9),
                 fg=COLOR_TEXT,
                 bg=COLOR_PANEL_BG,
-        ).pack(side=tk.LEFT)
+        ).pack(anchor="w")
         self.algorithm_var = tk.StringVar(value=self.algorithm)
         self.algo_combo = ttk.Combobox(
                 algo_frame,
@@ -270,7 +312,7 @@ class ModernPathfindingUI:
                 state="readonly",
                 width=10,
         )
-        self.algo_combo.pack(side=tk.RIGHT)
+        self.algo_combo.pack(fill=tk.X, pady=(2, 0))
         self.algo_combo.bind("<<ComboboxSelected>>", self.on_algorithm_change)
 
         btn_calc = tk.Button(
@@ -309,7 +351,7 @@ class ModernPathfindingUI:
                 font=(self.font_family, 9),
                 fg=COLOR_TEXT,
                 bg=COLOR_PANEL_BG,
-        ).pack(side=tk.LEFT)
+        ).pack(anchor="w")
 
         self.speed_slider = tk.Scale(
                 speed_frame,
@@ -325,7 +367,7 @@ class ModernPathfindingUI:
                 command=self.update_speed,
         )
         self.speed_slider.set(DEFAULT_SPEED_SLIDER)
-        self.speed_slider.pack(side=tk.RIGHT)
+        self.speed_slider.pack(fill=tk.X)
 
         # Limite de calcul A* (F-003), modifiable à tout moment.
         limit_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
@@ -336,7 +378,7 @@ class ModernPathfindingUI:
                 font=(self.font_family, 9),
                 fg=COLOR_TEXT,
                 bg=COLOR_PANEL_BG,
-        ).pack(side=tk.LEFT)
+        ).pack(anchor="w")
 
         self.limit_slider = tk.Scale(
                 limit_frame,
@@ -352,7 +394,7 @@ class ModernPathfindingUI:
                 command=self.update_time_limit,
         )
         self.limit_slider.set(TIME_LIMIT_MS)
-        self.limit_slider.pack(side=tk.RIGHT)
+        self.limit_slider.pack(fill=tk.X)
 
         # Obstacles aléatoires (F-006) : cadence indépendante, graine reproductible.
         random_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
@@ -381,7 +423,7 @@ class ModernPathfindingUI:
                 font=(self.font_family, 9),
                 fg=COLOR_TEXT,
                 bg=COLOR_PANEL_BG,
-        ).pack(side=tk.LEFT)
+        ).pack(anchor="w")
 
         self.rate_slider = tk.Scale(
                 rate_frame,
@@ -397,7 +439,7 @@ class ModernPathfindingUI:
                 command=self.update_random_rate,
         )
         self.rate_slider.set(RANDOM_OBSTACLE_RATE)
-        self.rate_slider.pack(side=tk.RIGHT)
+        self.rate_slider.pack(fill=tk.X)
 
         seed_frame = tk.Frame(random_frame, bg=COLOR_PANEL_BG)
         seed_frame.pack(fill=tk.X)
@@ -419,7 +461,7 @@ class ModernPathfindingUI:
                 relief=tk.FLAT,
                 justify=tk.RIGHT,
         )
-        self.seed_entry.pack(side=tk.LEFT, padx=5)
+        self.seed_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
         self.seed_entry.bind("<Return>", lambda _event: self.apply_random_seed())
 
         tk.Button(
@@ -552,7 +594,7 @@ class ModernPathfindingUI:
                 bg=COLOR_PANEL_BG,
                 anchor="w",
                 justify=tk.LEFT,
-                wraplength=300,
+                wraplength=190,
         )
         self.lbl_status.pack(fill=tk.X, pady=(5, 0))
 
@@ -818,26 +860,35 @@ class ModernPathfindingUI:
         )
 
     def build_canvas(self):
-        """Crée les items du canvas UNE seule fois (F-013)."""
+        """(Re)crée les items du canvas à la taille et au décalage courants.
+
+        Appelé au démarrage et après un redimensionnement (F-029). Les états
+        affichés sont relus depuis `self.grid` par `draw_grid`, donc obstacles,
+        départ, arrivée et robot sont conservés ; la ligne est retracée ensuite
+        par `_update_path_line`.
+        """
         self.canvas.delete("all")
         self.cell_items = {}
         self.cell_texts = {}
         self.view = {}
+        show_symbols = symbols_visible(self.cell_size)
         font = (self.font_family, max(6, self.cell_size - 2))
         for r in range(ROWS):
             for c in range(COLS):
-                x1, y1 = c * self.cell_size, r * self.cell_size
+                x1 = self.offset_x + c * self.cell_size
+                y1 = self.offset_y + r * self.cell_size
                 x2, y2 = x1 + self.cell_size, y1 + self.cell_size
                 self.cell_items[(r, c)] = self.canvas.create_rectangle(
                         x1, y1, x2, y2,
                         fill=COLOR_EMPTY_CELL, outline=COLOR_GRID_BORDER, width=1,
                 )
-                self.cell_texts[(r, c)] = self.canvas.create_text(
-                        x1 + self.cell_size // 2,
-                        y1 + self.cell_size // 2,
-                        text="",
-                        font=font,
-                )
+                if show_symbols:
+                    self.cell_texts[(r, c)] = self.canvas.create_text(
+                            x1 + self.cell_size // 2,
+                            y1 + self.cell_size // 2,
+                            text="",
+                            font=font,
+                    )
         # UNE seule ligne, mise à jour avec coords() à chaque pas (F-001).
         self.path_line = self.canvas.create_line(
                 0,
@@ -860,25 +911,63 @@ class ModernPathfindingUI:
             return
         color, symbol = cell_style(value)
         self.canvas.itemconfig(self.cell_items[(r, c)], fill=color)
-        self.canvas.itemconfig(self.cell_texts[(r, c)], text=symbol)
-        if symbol:
-            # Les marqueurs restent au-dessus de la ligne du chemin.
-            self.canvas.tag_raise(self.cell_texts[(r, c)])
+        text_item = self.cell_texts.get((r, c))
+        if text_item is not None:
+            if not symbols_visible(self.cell_size):
+                symbol = ""
+            self.canvas.itemconfig(text_item, text=symbol)
+            if symbol:
+                # Les marqueurs restent au-dessus de la ligne du chemin.
+                self.canvas.tag_raise(text_item)
         self.view[(r, c)] = value
 
     def draw_grid(self):
-        """Recalcule l'affichage de toutes les cases (démarrage, reset)."""
+        """Recalcule l'affichage de toutes les cases (démarrage, reset, resize)."""
         for r in range(ROWS):
             for c in range(COLS):
                 self.update_cell(r, c)
 
+    def on_canvas_configure(self, event):
+        """Mémorise la zone disponible et diffère la reconstruction (F-029)."""
+        if event.width < 2 or event.height < 2:
+            return
+        self._pending_canvas_size = (event.width, event.height)
+        if self._resize_job is not None:
+            self.root.after_cancel(self._resize_job)
+        self._resize_job = self.root.after(
+                RESIZE_DEBOUNCE_MS, self._apply_resize
+        )
+
+    def _apply_resize(self):
+        """Reconstruit le canvas si la taille de case ou les marges changent."""
+        self._resize_job = None
+        if self._pending_canvas_size is None:
+            return
+        width, height = self._pending_canvas_size
+        size, offset_x, offset_y = fit_cells(width, height, ROWS, COLS)
+        if (size, offset_x, offset_y) == (
+                self.cell_size,
+                self.offset_x,
+                self.offset_y,
+        ):
+            return
+        self.cell_size = size
+        self.offset_x = offset_x
+        self.offset_y = offset_y
+        started = time.perf_counter()
+        self.build_canvas()
+        self._update_path_line()
+        self.rebuild_ms = (time.perf_counter() - started) * 1000
+
     def get_cell_from_coord(self, event):
         """Case (ligne, colonne) sous la souris, ou None hors de la grille."""
-        c = event.x // self.cell_size
-        r = event.y // self.cell_size
-        if 0 <= r < ROWS and 0 <= c < COLS:
-            return r, c
-        return None
+        return pixel_to_cell(
+                event.x,
+                event.y,
+                self.cell_size,
+                self.offset_x,
+                self.offset_y,
+        )
 
     def on_click(self, event):
         """Clic simple : applique le mode d'édition courant à la case."""
@@ -954,7 +1043,13 @@ class ModernPathfindingUI:
 
     def _update_path_line(self):
         """Met à jour l'unique ligne du chemin, ou la masque s'il est vide."""
-        points = path_pixels(self.current_path, self.robot_pos, self.cell_size)
+        points = path_pixels(
+                self.current_path,
+                self.robot_pos,
+                self.cell_size,
+                self.offset_x,
+                self.offset_y,
+        )
         if not points:
             self.canvas.itemconfig(self.path_line, state="hidden")
             return

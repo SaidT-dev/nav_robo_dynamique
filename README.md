@@ -34,7 +34,16 @@ python3 tests/run_all.py
 
 Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
 script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 75 tests.
+d'échec. Le total attendu est d'au moins 86 tests.
+
+## Fenêtre
+
+La fenêtre est redimensionnable et maximisable (minimum 640×480). La zone de
+grille occupe tout l'espace disponible, garde des cases carrées, centrées et de
+taille entière (plancher 4 px). La barre latérale fait 220 px de large et
+défile verticalement si les contrôles ne tiennent pas en hauteur. Sous 14 px par
+case, les symboles sont masqués ; les couleurs du robot, du départ et de
+l'arrivée restent visibles.
 
 ## Benchmark
 
@@ -49,13 +58,13 @@ Sans Tk : tailles, densités, graine et nombre de grilles sont paramétrables
 ## Structure
 
 - `main.py` : point d'entrée, crée la fenêtre Tk et lance la boucle.
-- `config.py` : constantes de grille, états de case, palette, réglages par défaut.
+- `config.py` : constantes de grille, états de case, palette, géométrie redimensionnable (`fit_cells`, conversions pixel/case).
 - `model.py` : grille et voisins, sans Tk.
 - `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps.
 - `algorithms.py` : BFS, Dijkstra, Greedy, A* et registre `RUNNERS`.
 - `simulation.py` : décisions pures du robot (chemins, obstacles, messages).
 - `scenario.py` : lecture et validation du format JSON de scénario.
-- `ui.py` : fenêtre, canvas, boutons, dessin, animation, replanification.
+- `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, dessin, animation, replanification.
 - `benchmark.py` : mesures comparatives en ligne de commande.
 - `scenarios/` : trois scénarios de soutenance (`*.json`).
 - `tests/` : tests sans Tk et lanceur `tests/run_all.py`.

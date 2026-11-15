@@ -128,6 +128,15 @@ Les numéros de fonctions sont ceux du code actuel.
 9. Les boutons « Charger… » et « Sauvegarder… » utilisent `filedialog`, le
    module `scenario.py` et `messagebox` en cas d'erreur.
 10. `reset_grid` remet la grille, les positions, les métriques et la graine.
+11. La fenêtre est redimensionnable (minimum 640×480) ; la zone de grille est
+    extensible et la barre latérale fait 220 px avec un `ttk.Scrollbar`.
+12. `<Configure>` est temporisé par un `after` annulable de 150 ms ; le canvas
+    n'est reconstruit que si `(cell_size, offset_x, offset_y)` change.
+13. `fit_cells` (dans `config.py`) calcule une taille de case entière et des
+    marges de centrage ; `pixel_to_cell` et `path_pixels` appliquent le même
+    décalage, donc clics, glisser, ligne et cases restent alignés.
+14. Sous `SYMBOL_MIN_CELL_SIZE` (14 px), aucun texte n'est créé : le robot, le
+    départ et l'arrivée restent identifiables par leur couleur.
 
 ## `main.py` — point d'entrée
 
@@ -305,6 +314,12 @@ forcément l'arrivée.
 8. Comment les scénarios sont-ils chargés sans bloquer l'interface ?
 9. Que se passe-t-il si un scénario a de mauvaises dimensions ?
 10. Pourquoi `reset_grid` remet-il la graine à sa valeur initiale ?
+11. Comment la taille de case est-elle recalculée quand on redimensionne ?
+12. Pourquoi attendre 150 ms avant de reconstruire le canvas ?
+13. Pourquoi reconstruire les items plutôt que les mettre à l'échelle ?
+14. Un redimensionnement peut-il déclencher un recalcul de chemin ou perdre le
+    robot pendant l'animation ?
+15. Que se passe-t-il sous 14 px par case ?
 
 ### `main.py`
 
@@ -390,6 +405,9 @@ forcément l'arrivée.
 3. **Scénarios** : dans `apply_scenario`, accepter une grille de dimensions
    différentes exigerait de reconstruire le canvas et la géométrie ; montrer
    pourquoi le refus actuel est volontaire.
+4. **Fenêtre** : changer `MIN_WINDOW_WIDTH`/`MIN_WINDOW_HEIGHT` ou
+   `SIDEBAR_WIDTH` dans `config.py`, puis montrer que la grille se recentre au
+   redimensionnement sans recalculer de chemin.
 
 ### `main.py`
 

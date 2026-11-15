@@ -350,6 +350,11 @@ Mesures réalisées sur copie exacte de `run_astar` (pas sur l'application), Pyt
 - Correction : déduire les bornes de `len(grid)` et `len(grid[0])`, ou passer les dimensions en paramètre.
 - Coût : **S**.
 
+**F-029 — Fenêtre figée, grille non redimensionnable** · P1 · `ui.py:117-129,198-208` · **FAIT**
+- Preuve : `root.resizable(False, False)` et une taille de case calculée une seule fois au démarrage dans `ui.py` via `cell_size()`. Agrandir la fenêtre n'agrandit pas la grille ; la barre latérale de 340 px ne défile pas et ses contrôles ne tiennent pas en hauteur sur un petit écran.
+- Correction : fenêtre redimensionnable et maximisable ; `fit_cells` recalcule une taille de case entière, jamais sous `MIN_CELL_SIZE`, avec des marges de centrage, depuis la zone disponible. Barre latérale fixe d'environ 220 px avec défilement vertical ; taille minimale de fenêtre.
+- Coût : **M**.
+
 ---
 
 ### Principes

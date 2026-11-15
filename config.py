@@ -25,10 +25,59 @@ MIN_CELL_SIZE = 4
 CANVAS_MAX_WIDTH = 760
 CANVAS_MAX_HEIGHT = 720
 
+# F-029 : sous ce seuil (pixels), les symboles ne sont plus lisibles ; seules
+# les couleurs du robot, du départ et de l'arrivée restent affichées.
+SYMBOL_MIN_CELL_SIZE = 14
 
-def cell_size(rows, cols, max_width=CANVAS_MAX_WIDTH, max_height=CANVAS_MAX_HEIGHT):
+# Barre latérale fixe et taille minimale de fenêtre (pixels).
+SIDEBAR_WIDTH = 220
+MIN_WINDOW_WIDTH = 640
+MIN_WINDOW_HEIGHT = 480
+
+
+def fit_cells(avail_width, avail_height, rows, cols, min_cell=MIN_CELL_SIZE):
+    """Taille entière de case et marges (x, y) pour centrer la grille.
+
+    La zone disponible peut être plus petite que la grille minimale : la taille
+    est alors bornée par `min_cell` et les marges valent 0 (jamais négatives).
+    """
+    if rows <= 0 or cols <= 0:
+        raise ValueError("rows et cols doivent être positifs")
+    width = max(0, int(avail_width))
+    height = max(0, int(avail_height))
+    size = max(min_cell, min(width // cols, height // rows))
+    offset_x = max(0, (width - cols * size) // 2)
+    offset_y = max(0, (height - rows * size) // 2)
+    return size, offset_x, offset_y
+
+
+def cell_size(
+        rows, cols, max_width=CANVAS_MAX_WIDTH, max_height=CANVAS_MAX_HEIGHT
+):
     """Taille en pixels d'une case pour tenir dans max_width x max_height."""
-    return max(MIN_CELL_SIZE, min(max_width // cols, max_height // rows))
+    return fit_cells(max_width, max_height, rows, cols)[0]
+
+
+def cell_center(row, col, size, offset_x=0, offset_y=0):
+    """Centre pixel d'une case, décalage de centrage compris."""
+    half = size / 2
+    return (offset_x + col * size + half, offset_y + row * size + half)
+
+
+def pixel_to_cell(x, y, size, offset_x=0, offset_y=0, rows=ROWS, cols=COLS):
+    """Case (ligne, colonne) sous un pixel, ou None hors de la grille."""
+    if size <= 0:
+        return None
+    col = (x - offset_x) // size
+    row = (y - offset_y) // size
+    if 0 <= row < rows and 0 <= col < cols:
+        return int(row), int(col)
+    return None
+
+
+def symbols_visible(size):
+    """True si la case est assez grande pour afficher un symbole lisible."""
+    return size >= SYMBOL_MIN_CELL_SIZE
 
 EMPTY = 0
 OBSTACLE = 1
