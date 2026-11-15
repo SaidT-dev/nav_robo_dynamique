@@ -23,6 +23,8 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `pathfinding.py` : heuristique et A* sans import tkinter ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
 - `algorithms.py` : BFS, Dijkstra, Greedy et A* derrière la même signature que `run_astar` ; registre `RUNNERS`, défaut A*.
 - `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels`, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
+- `scenario.py` : lecture, écriture et validation du format JSON de scénario (dimensions, obstacles, départ, arrivée, graine, algorithme, limite de temps, obstacles aléatoires) ; aucune dépendance Tk.
+- `scenarios/` : trois scénarios prêts pour la soutenance (N1 mur fixe, N2 aléatoire avec graine, N3 dense avec limite courte).
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
 - `tests/test_oracle.py` : 300 grilles aléatoires (graine fixe) où la longueur A* doit égaler un BFS 4 directions.
 - `tests/test_algorithmes.py` : 100 grilles aléatoires connexes (graine fixe) ; BFS, Dijkstra et A* même longueur, Greedy valide et >= optimal.
@@ -36,6 +38,9 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_rendu.py` : tests F-019 sans fenêtre (police de repli `DejaVu Sans`, symboles non emoji, aucune police Windows dans `ui.py`).
 - `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.
 - `tests/test_run_all.py` : tests F-016 du lanceur (comptage, découverte, propagation d'échec) sans tkinter.
+- `tests/test_scenarios.py` : tests F-026 sans tkinter (aller-retour JSON, fichier invalide, dimensions, les 3 scénarios, boutons reliés).
+- `DEMO.md` : déroulé de démonstration de 10 minutes (N1, N2, N3, comparaison), plan B par étape.
+- `ORAL.md` : explication des modules, questions probables, modifications en direct et décisions à justifier.
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 
 # Règles de travail pour l'agent

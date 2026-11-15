@@ -3,6 +3,8 @@
 import random
 import time
 import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
 from tkinter import ttk
 
@@ -38,6 +40,13 @@ from config import (
     cell_size,
 )
 from model import create_grid
+from scenario import (
+    ScenarioError,
+    grid_from_scenario,
+    load_scenario,
+    obstacles_from_grid,
+    save_scenario,
+)
 from simulation import (
     at_destination,
     destination_message,
@@ -55,6 +64,9 @@ from simulation import (
 # Chrome de la fenêtre : panneau latéral et en-tête (pixels).
 SIDEBAR_WIDTH = 340
 CHROME_HEIGHT = 190
+
+# Dossier proposé par les boîtes de dialogue de scénarios (F-026).
+SCENARIO_DIR = Path(__file__).resolve().parent / "scenarios"
 
 # Polices disponibles sous Fedora ; la première sert de repli minimal (F-019).
 FONT_CANDIDATES = ("DejaVu Sans", "Noto Sans", "Liberation Sans", "helvetica")
@@ -417,6 +429,31 @@ class ModernPathfindingUI:
         command=self.apply_random_seed,
     ).pack(side=tk.RIGHT, ipadx=4)
 
+    # Scénarios JSON (F-026) : boîte de dialogue standard, format sans Tk.
+    tk.Label(
+        sidebar,
+        text="SCÉNARIOS",
+        font=(self.font_family, 9, "bold"),
+        fg=COLOR_TEXT_MUTED,
+        bg=COLOR_PANEL_BG,
+    ).pack(anchor="w", pady=(10, 5))
+
+    scenario_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
+    scenario_frame.pack(fill=tk.X)
+    self.btn_load = self.create_styled_button(
+        scenario_frame,
+        "Charger…",
+        command=self.load_scenario_dialog,
+    )
+    self.btn_load.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+
+    self.btn_save = self.create_styled_button(
+        scenario_frame,
+        "Sauvegarder…",
+        command=self.save_scenario_dialog,
+    )
+    self.btn_save.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+
     # Section Métriques & Statistiques
     tk.Label(
         sidebar,
@@ -574,6 +611,109 @@ class ModernPathfindingUI:
       seed = RANDOM_OBSTACLE_SEED
       self.random_seed_var.set(str(seed))
     self.random_rng = random.Random(seed)
+
+  def apply_scenario(self, scenario):
+    """Applique un scénario validé à la grille et aux contrôles (F-026).
+
+    Lève `ScenarioError` si le scénario ne peut pas être représenté par cette
+    fenêtre (dimensions ou limite hors des curseurs) : l'appelant affiche le
+    message, la grille courante n'est pas modifiée.
+    """
+    rows, cols = scenario["rows"], scenario["cols"]
+    if rows != ROWS or cols != COLS:
+      raise ScenarioError(
+          f"Dimensions {rows}x{cols} incompatibles avec la grille "
+          f"{ROWS}x{COLS} de l'interface"
+      )
+    limit = scenario["time_limit_ms"]
+    if not 0 <= limit <= 1000:
+      raise ScenarioError(
+          f"Limite de calcul {limit} ms hors du curseur (0 à 1000 ms)"
+      )
+
+    self.stop_robot()
+    if self.random_tick_id:
+      self.root.after_cancel(self.random_tick_id)
+      self.random_tick_id = None
+
+    self.grid = grid_from_scenario(scenario)
+    self.start = tuple(scenario["start"])
+    self.end = tuple(scenario["end"])
+    self.robot_pos = self.start
+    self.current_path = []
+    self.calc_time = 0.0
+    self.explored_nodes = 0
+    self.path_length = 0
+    self.geometric_length = 0.0
+    self.callback_latency = 0.0
+    self._set_timed_out(False)
+
+    self.algorithm_var.set(scenario["algorithm"])
+    self.on_algorithm_change()
+    self.time_limit_ms = limit
+    self.limit_slider.set(limit)
+
+    self.random_seed_var.set(str(scenario["seed"]))
+    self.random_rng = random.Random(scenario["seed"])
+    self.random_enabled.set(scenario["random_obstacles"])
+
+    self.draw_grid()
+    self._update_path_line()
+    self.lbl_status.config(text=" ")
+    self.update_metrics_display()
+
+    # Le champ du scénario contient déjà ses obstacles : on démarre seulement
+    # la cadence, sans regénérer le champ initial.
+    if self.random_enabled.get():
+      self._random_obstacle_tick()
+
+  def load_scenario_dialog(self):
+    """Choisit un fichier JSON et l'applique ; toute erreur reste lisible."""
+    filename = filedialog.askopenfilename(
+        parent=self.root,
+        title="Charger un scénario",
+        initialdir=str(SCENARIO_DIR),
+        filetypes=(("Scénario JSON", "*.json"), ("Tous les fichiers", "*")),
+    )
+    if not filename:
+      return
+    try:
+      scenario = load_scenario(filename)
+      self.apply_scenario(scenario)
+    except ScenarioError as exc:
+      messagebox.showerror("Scénario invalide", str(exc), parent=self.root)
+
+  def save_scenario_dialog(self):
+    """Écrit l'état courant dans un fichier JSON choisi par l'utilisateur."""
+    filename = filedialog.asksaveasfilename(
+        parent=self.root,
+        title="Sauvegarder le scénario",
+        initialdir=str(SCENARIO_DIR),
+        defaultextension=".json",
+        filetypes=(("Scénario JSON", "*.json"), ("Tous les fichiers", "*")),
+    )
+    if not filename:
+      return
+    try:
+      seed = int(self.random_seed_var.get())
+    except ValueError:
+      seed = RANDOM_OBSTACLE_SEED
+    scenario = {
+        "version": 1,
+        "rows": ROWS,
+        "cols": COLS,
+        "obstacles": obstacles_from_grid(self.grid),
+        "start": list(self.start),
+        "end": list(self.end),
+        "seed": seed,
+        "algorithm": self.algorithm,
+        "time_limit_ms": self.time_limit_ms,
+        "random_obstacles": bool(self.random_enabled.get()),
+    }
+    try:
+      save_scenario(filename, scenario)
+    except ScenarioError as exc:
+      messagebox.showerror("Sauvegarde impossible", str(exc), parent=self.root)
 
   def toggle_random_obstacles(self):
     """Active ou coupe la cadence indépendante des obstacles aléatoires."""
