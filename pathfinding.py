@@ -42,8 +42,9 @@ def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     start_time = time.perf_counter()
     explored_count = 0
 
-    # Le tas contient (f, g, case). Une amélioration pousse une nouvelle
-    # entrée ; l'ancienne est ignorée au dépilement (clé g obsolète).
+    # Le tas contient (f, -g, case) : à f égal, le plus grand g passe d'abord
+    # (F-030). Une amélioration pousse une nouvelle entrée ; l'ancienne est
+    # ignorée au dépilement (clé g obsolète).
     open_set = [(heuristic(start_node, end_node), 0, start_node)]
     came_from = {}
     g_score = {start_node: 0}
@@ -54,7 +55,8 @@ def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     best_h = heuristic(start_node, end_node)
 
     while open_set:
-        _f, g, current = heapq.heappop(open_set)
+        _f, neg_g, current = heapq.heappop(open_set)
+        g = -neg_g
         if current in closed:
             continue  # déjà développé une fois
         if g > g_score.get(current, float("inf")):
@@ -102,7 +104,7 @@ def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
                     open_set,
                     (
                         tentative_g + heuristic(neighbor, end_node),
-                        tentative_g,
+                        -tentative_g,
                         neighbor,
                     ),
                 )

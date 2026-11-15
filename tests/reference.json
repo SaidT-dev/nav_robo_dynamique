@@ -1,5 +1,5 @@
 {
-  "source": "git fbed0c6:robot_pathfinding.py",
+  "source": "pathfinding.run_astar (régénéré après F-030)",
   "cases": {
     "grille_vide": {
       "path": [
@@ -157,7 +157,7 @@
         ]
       ],
       "longueur": 38,
-      "explores": 400
+      "explores": 39
     },
     "depart_egal_arrivee": {
       "path": [],
@@ -478,7 +478,7 @@
         ]
       ],
       "longueur": 38,
-      "explores": 392
+      "explores": 39
     },
     "depart_encercle": {
       "path": null,
@@ -609,7 +609,7 @@
         ]
       ],
       "longueur": 30,
-      "explores": 172
+      "explores": 31
     },
     "arrivee_adjacente": {
       "path": [

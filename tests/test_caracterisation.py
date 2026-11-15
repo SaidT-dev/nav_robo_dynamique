@@ -10,6 +10,9 @@ Le temps de calcul n'est pas comparé (non déterministe).
 
 Régénérer la référence :
     python3 tests/test_caracterisation.py --regen
+
+`--regen` enregistre l'implémentation courante (changement volontaire de
+l'ordre du tas, F-030) ; sans option, la référence versionnée est comparée.
 """
 
 import json
@@ -150,13 +153,17 @@ def to_json(path, explored):
     }
 
 
-def build_reference():
+def build_reference(
+    run=run_original,
+    source=f"git {ORIGINAL_REV}:robot_pathfinding.py",
+):
+    """Construit la référence ; `--regen` la prend sur l'implémentation courante."""
     reference = {
-        "source": f"git {ORIGINAL_REV}:robot_pathfinding.py",
+        "source": source,
         "cases": {},
     }
     for name, grid, start, end in CASES:
-        path, explored = run_original(grid, start, end)
+        path, explored = run(grid, start, end)
         reference["cases"][name] = to_json(path, explored)
     REFERENCE.write_text(
         json.dumps(reference, indent=2, ensure_ascii=False) + "\n",
@@ -166,7 +173,13 @@ def build_reference():
 
 
 def main():
-    if "--regen" in sys.argv or not REFERENCE.exists():
+    if "--regen" in sys.argv:
+        # Changement volontaire de l'ordre du tas (F-030) : la référence est
+        # régénérée depuis l'implémentation courante.
+        reference = build_reference(
+            run_current, "pathfinding.run_astar (régénéré après F-030)"
+        )
+    elif not REFERENCE.exists():
         reference = build_reference()
     else:
         reference = json.loads(REFERENCE.read_text(encoding="utf-8"))

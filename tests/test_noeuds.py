@@ -38,11 +38,13 @@ def make_grid(rng, rows, cols, density):
 def reference_explored(grid, start, end):
     """A* de référence : même ordre, comptage = taille du closed set."""
     rows, cols = len(grid), len(grid[0])
+    # F-030 : à f égal, le plus grand g passe d'abord, comme run_astar.
     open_set = [(heuristic(start, end), 0, start)]
     g_score = {start: 0}
     closed = set()
     while open_set:
-        _f, g, current = heapq.heappop(open_set)
+        _f, neg_g, current = heapq.heappop(open_set)
+        g = -neg_g
         if current in closed:
             continue
         if g > g_score.get(current, float("inf")):
@@ -63,7 +65,7 @@ def reference_explored(grid, start, end):
                     open_set,
                     (
                         tentative_g + heuristic(neighbor, end),
-                        tentative_g,
+                        -tentative_g,
                         neighbor,
                     ),
                 )

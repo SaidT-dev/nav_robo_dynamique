@@ -26,10 +26,11 @@ def assert_contiguous(path, start):
     previous = cell
 
 
-def test_f003_limite_zero_100x100():
-  grid = make_grid()
+def test_f003_limite_zero_200x200():
+  # 200x200 : plus de 256 expansions, donc la borne est réellement testée.
+  grid = make_grid(rows=200, cols=200)
   path, elapsed, explored, timed_out = run_astar(
-      grid, (0, 0), (99, 99), time_limit_ms=0
+      grid, (0, 0), (199, 199), time_limit_ms=0
   )
   # La vérification a lieu tous les 256 nœuds : retour bien avant la grille
   # entière, avec une marge de 100 ms.
@@ -37,7 +38,7 @@ def test_f003_limite_zero_100x100():
   assert elapsed < 100
   assert 256 <= explored < 1000
   assert path, "un chemin partiel est attendu"
-  assert len(path) < 99 + 99
+  assert len(path) < 199 + 199
   for r, c in path:
     assert grid[r][c] != OBSTACLE
   assert_contiguous(path, (0, 0))
@@ -60,9 +61,9 @@ def test_f003_defaut_100ms():
 
 
 def test_f003_refreshed_path_propage_le_depassement():
-  grid = make_grid()
+  grid = make_grid(rows=200, cols=200)
   path, _elapsed, _explored, timed_out, replanned = refreshed_path(
-      grid, (0, 0), (99, 99), [], time_limit_ms=0
+      grid, (0, 0), (199, 199), [], time_limit_ms=0
   )
   assert replanned is True
   assert timed_out is True

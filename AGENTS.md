@@ -20,17 +20,17 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `ui.py` : tout Tk — fenêtre redimensionnable et maximisable, barre latérale fixe de 220 px avec défilement vertical, canvas de grille extensible, boutons, événements, dessin, animation, replanification. `<Configure>` temporisé 150 ms ; reconstruction seulement si la taille de case ou les marges changent ; conversions avec taille et décalage courants.
 - `config.py` : constantes de grille, états de case, palette. Géométrie redimensionnable : `fit_cells` (taille entière + marges de centrage), `cell_center`, `pixel_to_cell`, `symbols_visible`, `MIN_CELL_SIZE`, `SYMBOL_MIN_CELL_SIZE`, `SIDEBAR_WIDTH`, `MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`.
 - `model.py` : structure de grille et opérations sans Tk (`create_grid`, `in_bounds`, `neighbors`).
-- `pathfinding.py` : heuristique et A* sans import tkinter ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
+- `pathfinding.py` : heuristique et A* sans import tkinter ; le tas trie `(f, -g, case)` ; `run_astar(..., time_limit_ms)` retourne chemin, durée, nœuds explorés, temps dépassé (`TIMEOUT_CHECK_EVERY = 256`).
 - `algorithms.py` : BFS, Dijkstra, Greedy et A* derrière la même signature que `run_astar` ; registre `RUNNERS`, défaut A*.
 - `simulation.py` : décisions pures sans tkinter (`is_free`, `path_is_clear`, `next_free_step`, `refreshed_path`, `path_pixels` avec décalage optionnel, `path_matches`, `path_distance`, `random_obstacle_changes`, `random_obstacle_field`, `disappearance_needs_replan`, `at_destination`, `destination_message`, `no_path_message`, `timeout_message`) ; appelé par `ui.py`.
 - `scenario.py` : lecture, écriture et validation du format JSON de scénario (dimensions, obstacles, départ, arrivée, graine, algorithme, limite de temps, obstacles aléatoires) ; aucune dépendance Tk.
 - `scenarios/` : trois scénarios prêts pour la soutenance (N1 mur fixe, N2 aléatoire avec graine, N3 dense avec limite courte).
-- `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
+- `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6` ; `--regen` enregistre l'implémentation courante).
 - `tests/test_oracle.py` : 300 grilles aléatoires (graine fixe) où la longueur A* doit égaler un BFS 4 directions.
 - `tests/test_algorithmes.py` : 100 grilles aléatoires connexes (graine fixe) ; BFS, Dijkstra et A* même longueur, Greedy valide et >= optimal.
-- `tests/test_noeuds.py` : vérifie F-021, `explored` = closed set de référence pour A*, borné par les cases libres pour les quatre algorithmes.
+- `tests/test_noeuds.py` : vérifie F-021, `explored` = closed set de référence pour A* (même ordre de tas `(f, -g, case)`), borné par les cases libres pour les quatre algorithmes.
 - `tests/test_metriques.py` : F-020 (longueur géométrique) et F-025 (séparation calcul / latence) sans tkinter.
-- `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 100x100, chemin partiel contigu, défaut 100 ms, message de dépassement).
+- `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 200x200, chemin partiel contigu, défaut 100 ms, message de dépassement).
 - `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
 - `tests/test_aleatoire.py` : tests F-006/F-007/F-014/F-031 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, tirage indépendant de la position du robot, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).

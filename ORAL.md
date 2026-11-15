@@ -51,7 +51,8 @@ Les numéros de fonctions sont ceux du code actuel.
    cohérente sur une grille à quatre directions et coût unitaire.
 2. `run_astar(grid, start, end, time_limit_ms)` retourne
    `(chemin, durée_ms, nœuds_explorés, temps_dépassé)`.
-3. Le tas contient `(f, g, case)` : `f = g + h`.
+3. Le tas contient `(f, -g, case)` : `f = g + h` ; à `f` égal, le plus grand
+   `g` passe d'abord, donc l'exploration avance vers l'arrivée (F-030).
 4. Une amélioration de `g` pousse une nouvelle entrée ; l'ancienne est
    ignorée au dépilement si sa clé `g` est obsolète.
 5. `closed` empêche de développer deux fois la même case ; `explored_count`
@@ -263,15 +264,19 @@ forcément l'arrivée.
 1. Pourquoi Manhattan est-elle admissible ici ?
 2. Pourquoi Manhattan est-elle cohérente, et pourquoi cela autorise-t-il le
    `closed` ?
-3. Pourquoi le tas contient-il `(f, g, case)` et pas seulement `(f, case)` ?
+3. Pourquoi le tas contient-il `(f, -g, case)` et pas seulement `(f, case)` ?
 4. Comment les doublons obsolètes sont-ils éliminés ?
 5. Pourquoi `f_score` n'existe-t-il plus ?
-6. Que compte exactement `explored_count` ?
-7. Pourquoi vérifier l'horloge tous les 256 nœuds ?
-8. La borne de 100 ms est-elle stricte ?
-9. Que contient le chemin partiel renvoyé au timeout ?
-10. Pourquoi le départ est-il exclu du chemin et l'arrivée incluse ?
-11. Que faudrait-il changer pour passer à huit directions (coût √2, octile,
+6. Pourquoi le plus grand `g` passe-t-il d'abord à `f` égal, et pourquoi cela ne
+   change-t-il ni l'optimalité ni la longueur du chemin ?
+7. Que compte exactement `explored_count` ?
+8. Pourquoi vérifier l'horloge tous les 256 nœuds ?
+9. La borne de 100 ms est-elle stricte ?
+10. Que contient le chemin partiel renvoyé au timeout ?
+11. Pourquoi une grille vide 100x100 peut-elle finir sous une limite de 0 ms
+    sans déclencher le message de dépassement ?
+12. Pourquoi le départ est-il exclu du chemin et l'arrivée incluse ?
+13. Que faudrait-il changer pour passer à huit directions (coût √2, octile,
     règle des coins) ?
 
 ### `algorithms.py`
