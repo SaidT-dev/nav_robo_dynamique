@@ -24,6 +24,7 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_caracterisation.py` : 10 grilles fixes comparées à `tests/reference.json` (produit depuis `git fbed0c6`).
 - `tests/test_oracle.py` : 300 grilles aléatoires (graine fixe) où la longueur A* doit égaler un BFS 4 directions.
 - `tests/test_algorithmes.py` : 100 grilles aléatoires connexes (graine fixe) ; BFS, Dijkstra et A* même longueur, Greedy valide et >= optimal.
+- `tests/test_noeuds.py` : vérifie F-021, `explored` = closed set de référence pour A*, borné par les cases libres pour les quatre algorithmes.
 - `tests/test_temps.py` : tests F-003 sans tkinter (limite 0 ms sur 100x100, chemin partiel contigu, défaut 100 ms, message de dépassement).
 - `tests/test_dynamique.py` : tests F-001/F-004/F-005/F-008/F-009 sans tkinter (ligne du chemin, recalcul échoué, obstacle à l'arrêt, extrémités déplacées, message d'absence de chemin).
 - `tests/test_taille.py` : tests F-028/F-002 sans tkinter (grilles 30x25, 15x12, 5x5 et 100x100).
