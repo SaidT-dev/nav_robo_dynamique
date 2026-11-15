@@ -34,6 +34,8 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 - `tests/test_aleatoire.py` : tests F-006/F-007/F-014 sans tkinter (reproductibilité de la graine, jamais robot/arrivée, recalcul ciblé, départ = arrivée, 200 ticks sur 100x100).
 - `tests/test_chemin_unique.py` : tests F-017 sans fenêtre Tk (aucune case PATH après recalcul, invalidation, déplacement du départ, obstacles aléatoires).
 - `tests/test_rendu.py` : tests F-019 sans fenêtre (police de repli `DejaVu Sans`, symboles non emoji, aucune police Windows dans `ui.py`).
+- `tests/run_all.py` : lance tous les `tests/test_*.py`, affiche les passés par fichier et le total, code retour 1 si échec.
+- `tests/test_run_all.py` : tests F-016 du lanceur (comptage, découverte, propagation d'échec) sans tkinter.
 - Ancien fichier `robot_pathfinding.py` supprimé au LOT 0.
 
 # Règles de travail pour l'agent
