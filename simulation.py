@@ -4,6 +4,8 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 état, ce qui rend la logique testable sans interface.
 """
 
+import math
+
 from config import EMPTY, OBSTACLE, PATH, TIME_LIMIT_MS
 from pathfinding import run_astar
 
@@ -21,6 +23,22 @@ def is_free(grid, cell):
 def path_is_clear(grid, path):
   """True si toutes les cases du chemin sont encore libres."""
   return all(is_free(grid, cell) for cell in path)
+
+
+def path_distance(path, origin):
+  """Longueur géométrique du chemin en cases (F-020).
+
+  Somme des distances euclidiennes entre le robot (`origin`) et chaque case
+  du chemin. Sur les 4 directions actuelles chaque pas vaut 1, mais la
+  formule reste correcte si des diagonales sont ajoutées (√2 par pas).
+  """
+  if not path:
+    return 0.0
+  points = [tuple(origin)] + [tuple(cell) for cell in path]
+  return sum(
+      math.hypot(b[0] - a[0], b[1] - a[1])
+      for a, b in zip(points, points[1:])
+  )
 
 
 def next_free_step(grid, path):

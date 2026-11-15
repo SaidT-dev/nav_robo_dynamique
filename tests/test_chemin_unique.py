@@ -63,6 +63,7 @@ class StubUI:
     self.robot_pos = start
     self.current_path = []
     self.path_length = 0
+    self.geometric_length = 0.0
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.algorithm = "A*"
@@ -77,6 +78,7 @@ class StubUI:
     self.lbl_time = FakeLabel()
     self.lbl_explored = FakeLabel()
     self.lbl_length = FakeLabel()
+    self.lbl_distance = FakeLabel()
     self.lbl_algorithm = FakeLabel()
 
   def update_cell(self, _r, _c):

@@ -42,6 +42,7 @@ from simulation import (
     destination_message,
     disappearance_needs_replan,
     next_free_step,
+    path_distance,
     path_matches,
     path_pixels,
     random_obstacle_changes,
@@ -141,6 +142,7 @@ class ModernPathfindingUI:
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.path_length = 0
+    self.geometric_length = 0.0
 
     self.setup_ui()
     self.build_canvas()
@@ -476,6 +478,16 @@ class ModernPathfindingUI:
     )
     self.lbl_length.pack(fill=tk.X, pady=3)
 
+    self.lbl_distance = tk.Label(
+        metrics_card,
+        text="Distance géométrique : 0.00",
+        font=(self.font_family, 9),
+        fg=COLOR_TEXT,
+        bg=COLOR_CARD_BG,
+        anchor="w",
+    )
+    self.lbl_distance.pack(fill=tk.X, pady=3)
+
     # Message d'état : aucun chemin trouvé (F-009), sans popup bloquant.
     self.lbl_status = tk.Label(
         sidebar,
@@ -770,6 +782,9 @@ class ModernPathfindingUI:
     """
     self.current_path = list(path or [])
     self.path_length = len(self.current_path)
+    self.geometric_length = path_distance(
+        self.current_path, self.robot_pos
+    )
     self._update_path_line()
     self._update_status(self.current_path)
 
@@ -798,6 +813,7 @@ class ModernPathfindingUI:
     """Chemin périmé : current_path vidé, ligne masquée, statut effacé."""
     self.current_path = []
     self.path_length = 0
+    self.geometric_length = 0.0
     self._update_path_line()
     self.lbl_status.config(text=" ")
     self._set_timed_out(False)
@@ -808,6 +824,7 @@ class ModernPathfindingUI:
     if at_destination(self.robot_pos, self.end):
       self.current_path = []
       self.path_length = 0
+      self.geometric_length = 0.0
       self.calc_time = 0.0
       self.explored_nodes = 0
       self._update_path_line()
@@ -838,6 +855,9 @@ class ModernPathfindingUI:
     self.lbl_explored.config(text=f"Nœuds explorés : {self.explored_nodes}")
     self.lbl_length.config(
         text=f"Longueur du chemin : {self.path_length} cases"
+    )
+    self.lbl_distance.config(
+        text=f"Distance géométrique : {self.geometric_length:.2f}"
     )
 
   def toggle_robot_movement(self):
@@ -961,6 +981,7 @@ class ModernPathfindingUI:
     self.calc_time = 0.0
     self.explored_nodes = 0
     self.path_length = 0
+    self.geometric_length = 0.0
     self._set_timed_out(False)
     self.update_metrics_display()
     self.grid[self.start[0]][self.start[1]] = ROBOT
