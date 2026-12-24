@@ -31,12 +31,15 @@ def _reconstruct(came_from, node):
     return path
 
 
-def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
+def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS, explored_out=None):
     """A* 4 directions borné dans le temps.
 
     Retourne (chemin, durée_ms, nœuds explorés, temps_dépassé). Le chemin
     exclut le départ, inclut l'arrivée ; en cas de dépassement, il mène au
     nœud exploré le plus proche de l'arrivée et le drapeau vaut True.
+
+    F-037 : si `explored_out` est une liste, chaque nœud développé y est
+    ajouté dans l'ordre (affichage des cases explorées) ; sinon rien ne change.
     """
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
@@ -63,6 +66,8 @@ def run_astar(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
             continue  # doublon obsolète : une meilleure clé est dans le tas
         closed.add(current)
         explored_count += 1
+        if explored_out is not None:
+            explored_out.append(current)  # F-037 : coloriage
 
         distance = heuristic(current, end_node)
         if distance < best_h:
