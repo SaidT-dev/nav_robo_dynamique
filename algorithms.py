@@ -2,8 +2,11 @@
 
 Tous partagent la signature de `pathfinding.run_astar` :
 
-    (grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS)
+    (grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS, explored_out=None)
         -> (chemin, durée_ms, nœuds_explorés, temps_dépassé)
+
+`explored_out` (F-037), si c'est une liste, reçoit chaque nœud développé :
+l'interface s'en sert pour colorier les cases explorées.
 
 Le chemin exclut le départ et inclut l'arrivée ; `None` signifie qu'aucun
 chemin n'a été trouvé. `nœuds_explorés` compte les nœuds uniques développés
@@ -48,7 +51,7 @@ def _free_neighbors(grid, rows, cols, current):
         yield neighbor
 
 
-def run_bfs(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
+def run_bfs(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS, explored_out=None):
     """Parcours en largeur : plus court chemin sur un graphe à coût unitaire."""
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
@@ -64,6 +67,8 @@ def run_bfs(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     while queue:
         current = queue.popleft()
         explored_count += 1
+        if explored_out is not None:
+            explored_out.append(current)  # F-037 : coloriage
 
         distance = heuristic(current, end_node)
         if distance < best_h:
@@ -98,7 +103,7 @@ def run_bfs(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     return None, _elapsed_ms(start_time), explored_count, False
 
 
-def run_dijkstra(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
+def run_dijkstra(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS, explored_out=None):
     """Dijkstra : tas par coût `g`, sans heuristique (optimal)."""
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
@@ -120,6 +125,8 @@ def run_dijkstra(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
             continue
         closed.add(current)
         explored_count += 1
+        if explored_out is not None:
+            explored_out.append(current)  # F-037 : coloriage
 
         distance = heuristic(current, end_node)
         if distance < best_h:
@@ -156,7 +163,7 @@ def run_dijkstra(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     return None, _elapsed_ms(start_time), explored_count, False
 
 
-def run_greedy(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
+def run_greedy(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS, explored_out=None):
     """Greedy best-first : tas par heuristique seule (rapide, non optimal)."""
     rows, cols = len(grid), len(grid[0])
     start_time = time.perf_counter()
@@ -170,6 +177,8 @@ def run_greedy(grid, start_node, end_node, time_limit_ms=TIME_LIMIT_MS):
     while open_set:
         _h, current = heapq.heappop(open_set)
         explored_count += 1
+        if explored_out is not None:
+            explored_out.append(current)  # F-037 : coloriage
         best_node = current
 
         if current == end_node:
