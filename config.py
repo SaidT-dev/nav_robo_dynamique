@@ -20,6 +20,11 @@ RANDOM_OBSTACLE_RATE = 2
 RANDOM_OBSTACLE_SEED = 20261114
 RANDOM_TICK_MS = 300
 
+# Taille des obstacles (F-035) : un clic ou un tirage aléatoire pose un carré
+# de OBSTACLE_SIZE x OBSTACLE_SIZE cases. 1 = ancien comportement (une case).
+DEFAULT_OBSTACLE_SIZE = 2
+MAX_OBSTACLE_SIZE = 5
+
 # Réinitialisation complète de l'interface (F-022) : mode d'édition, position
 # du curseur de vitesse et pause correspondante (speed_ms = 550 - curseur).
 DEFAULT_MODE = "obstacle"
@@ -106,3 +111,4 @@ COLOR_START = "#A6E3A1"  # Vert pastel brillant
 COLOR_END = "#F38BA8"  # Rouge pastel / Rose
 COLOR_PATH = "#FAB387"  # Orange chaleureux
 COLOR_ROBOT = "#89B4FA"  # Bleu néon clair
+COLOR_EXPLORED = "#2E3B55"  # Case explorée par le dernier calcul (F-037)
