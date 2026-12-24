@@ -18,6 +18,36 @@ from config import (
 from pathfinding import run_astar
 
 
+def block_cells(cell, size, rows, cols):
+    """Cases d'un obstacle carré size x size centré sur `cell` (F-035).
+
+  Pour une taille paire, le carré déborde d'une case vers le bas et la droite.
+  Les cases hors de la grille sont écartées ; size <= 1 donne la case seule.
+    """
+    size = max(1, int(size))
+    r, c = cell
+    low = (size - 1) // 2
+    return [
+            (r + dr, c + dc)
+            for dr in range(-low, size - low)
+            for dc in range(-low, size - low)
+            if 0 <= r + dr < rows and 0 <= c + dc < cols
+    ]
+
+
+def _expand_blocks(grid, anchors, size, protected):
+    """Agrandit chaque case tirée en carré, sans doublon ni case protégée."""
+    rows, cols = len(grid), len(grid[0])
+    cells = []
+    seen = set()
+    for anchor in anchors:
+        for cell in block_cells(anchor, size, rows, cols):
+            if cell not in seen and cell not in protected:
+                seen.add(cell)
+                cells.append(cell)
+    return cells
+
+
 def is_free(grid, cell):
     """True si la case n'est pas un obstacle."""
     r, c = cell
@@ -128,7 +158,7 @@ def destination_message(robot_pos, end, path):
     return no_path_message(path)
 
 
-def random_obstacle_changes(grid, robot_pos, end, rng, rate):
+def random_obstacle_changes(grid, robot_pos, end, rng, rate, size=1):
     """Changements d'un tick d'obstacles aléatoires (F-006), sans Tk.
 
    `rate` est le nombre de cases tirées par catégorie et par tick. Retourne
@@ -138,6 +168,9 @@ def random_obstacle_changes(grid, robot_pos, end, rng, rate):
    écartées du résultat, donc le tirage ne dépend pas de la position du robot.
    Tous les tirages passent par `rng`, donc une même graine
    (`random.Random(graine)`) produit la même suite de changements.
+
+   F-035 : avec `size` > 1, chaque case tirée devient un carré size x size
+   (posé ou effacé d'un coup). size = 1 garde exactement l'ancien tirage.
     """
     count = int(rate)
     if count <= 0:
@@ -163,18 +196,41 @@ def random_obstacle_changes(grid, robot_pos, end, rng, rate):
             for cell in rng.sample(blocked_cells, min(count, len(blocked_cells)))
             if cell not in protected
     ]
+    if size > 1:
+        to_block = [
+                cell
+                for cell in _expand_blocks(grid, to_block, size, protected)
+                if grid[cell[0]][cell[1]] != OBSTACLE
+        ]
+        to_free = [
+                cell
+                for cell in _expand_blocks(grid, to_free, size, protected)
+                if grid[cell[0]][cell[1]] == OBSTACLE
+        ]
     return to_block, to_free
 
 
-def random_obstacle_field(grid, robot_pos, end, rng, density):
+def random_obstacle_field(grid, robot_pos, end, rng, density, size=1):
     """Cases à bloquer pour un champ d'obstacles aléatoire (F-006).
 
   Chaque case libre est bloquée avec la probabilité `density`, sauf le robot et
   l'arrivée. Une même graine produit exactement le même champ.
+
+  F-035 : avec `size` > 1, chaque case tirée devient le centre d'un carré
+  size x size ; la probabilité est divisée par size² pour garder à peu près la
+  même proportion de cases bloquées, regroupées en blocs.
     """
     cells = []
     if density <= 0:
         return cells
+    if size > 1:
+        anchors = random_obstacle_field(grid, robot_pos, end, rng, density / (size * size))
+        protected = {tuple(robot_pos), tuple(end)}
+        return [
+                cell
+                for cell in _expand_blocks(grid, anchors, size, protected)
+                if grid[cell[0]][cell[1]] in (EMPTY, PATH)
+        ]
     for r, row in enumerate(grid):
         for c, value in enumerate(row):
             if (r, c) == tuple(robot_pos) or (r, c) == tuple(end):
