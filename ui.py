@@ -14,6 +14,7 @@ from config import (
         COLOR_CARD_BG,
         COLOR_EMPTY_CELL,
         COLOR_END,
+        COLOR_EXPLORED,
         COLOR_GRID_BORDER,
         COLOR_OBSTACLE,
         COLOR_PANEL_BG,
@@ -24,10 +25,12 @@ from config import (
         COLOR_TEXT_MUTED,
         COLS,
         DEFAULT_MODE,
+        DEFAULT_OBSTACLE_SIZE,
         DEFAULT_SPEED_MS,
         DEFAULT_SPEED_SLIDER,
         EMPTY,
         END,
+        MAX_OBSTACLE_SIZE,
         END_CELL,
         MIN_WINDOW_HEIGHT,
         MIN_WINDOW_WIDTH,
@@ -57,6 +60,7 @@ from scenario import (
 )
 from simulation import (
         at_destination,
+        block_cells,
         destination_message,
         freed_cells_need_replan,
         limit_status,
@@ -147,6 +151,10 @@ class ModernPathfindingUI:
         self.grid[self.end[0]][self.end[1]] = END
 
         self.mode = DEFAULT_MODE
+        # F-035 : taille des carrés d'obstacles (clic et aléatoire) ; au clic,
+        # on retient si l'on pose ou efface, pour que le glisser reste cohérent.
+        self.obstacle_size = DEFAULT_OBSTACLE_SIZE
+        self.paint_value = None
         self.current_path = []
         self.is_moving = False
         self.animation_id = None
@@ -159,6 +167,9 @@ class ModernPathfindingUI:
 
         # Obstacles aléatoires (F-006) : graine connue, donc démo reproductible.
         self.random_enabled = tk.BooleanVar(value=False)
+        # F-037 : cases développées par le dernier calcul, coloriées sur demande.
+        self.show_explored = tk.BooleanVar(value=False)
+        self.explored_cells = set()
         self.random_seed_var = tk.StringVar(value=str(RANDOM_OBSTACLE_SEED))
         self.random_rate = RANDOM_OBSTACLE_RATE
         self.random_rng = random.Random(RANDOM_OBSTACLE_SEED)
@@ -276,17 +287,43 @@ class ModernPathfindingUI:
                 command=lambda: self.set_mode("obstacle"),
                 active=True,
         )
-        self.btn_obs.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        # Trois colonnes égales : les trois modes restent visibles (F-035).
+        btn_frame.columnconfigure((0, 1, 2), weight=1, uniform="mode")
+        self.btn_obs.grid(row=0, column=0, sticky="ew", padx=2)
 
         self.btn_start = self.create_styled_button(
                 btn_frame, "▶ Départ", command=lambda: self.set_mode("start")
         )
-        self.btn_start.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        self.btn_start.grid(row=0, column=1, sticky="ew", padx=2)
 
         self.btn_end = self.create_styled_button(
                 btn_frame, "◎ Arrivée", command=lambda: self.set_mode("end")
         )
-        self.btn_end.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        self.btn_end.grid(row=0, column=2, sticky="ew", padx=2)
+
+        # Taille des obstacles (F-035) : carré posé par un clic ou par l'aléatoire.
+        tk.Label(
+                sidebar,
+                text="Taille des obstacles (cases) :",
+                font=(self.font_family, 9),
+                fg=COLOR_TEXT,
+                bg=COLOR_PANEL_BG,
+        ).pack(anchor="w")
+        self.size_slider = tk.Scale(
+                sidebar,
+                from_=1,
+                to=MAX_OBSTACLE_SIZE,
+                orient=tk.HORIZONTAL,
+                bg=COLOR_PANEL_BG,
+                fg=COLOR_TEXT,
+                highlightthickness=0,
+                troughcolor=COLOR_CARD_BG,
+                activebackground=COLOR_ROBOT,
+                length=90,
+                command=self.update_obstacle_size,
+        )
+        self.size_slider.set(DEFAULT_OBSTACLE_SIZE)
+        self.size_slider.pack(fill=tk.X, pady=(0, 10))
 
         # Actions
         tk.Label(
@@ -398,6 +435,21 @@ class ModernPathfindingUI:
         )
         self.limit_slider.set(TIME_LIMIT_MS)
         self.limit_slider.pack(fill=tk.X)
+
+        # Coloriage des cases explorées (F-037) : compare les algorithmes à l'œil.
+        tk.Checkbutton(
+                sidebar,
+                text="Colorier les cases explorées",
+                variable=self.show_explored,
+                command=self.toggle_show_explored,
+                font=(self.font_family, 9),
+                fg=COLOR_TEXT,
+                bg=COLOR_PANEL_BG,
+                selectcolor=COLOR_CARD_BG,
+                activebackground=COLOR_PANEL_BG,
+                activeforeground=COLOR_TEXT,
+                anchor="w",
+        ).pack(fill=tk.X, pady=(5, 0))
 
         # Obstacles aléatoires (F-006) : cadence indépendante, graine reproductible.
         random_frame = tk.Frame(sidebar, bg=COLOR_PANEL_BG)
@@ -616,21 +668,62 @@ class ModernPathfindingUI:
         btn_clear.pack(fill=tk.X, pady=(15, 0), ipady=6)
 
     def create_styled_button(self, parent, text, command, active=False):
-        """Crée un bouton épuré avec état actif/inactif."""
+        """Crée un bouton épuré avec état actif/inactif.
+
+        Un `tk.Label` cliquable plutôt qu'un `tk.Button` : sur macOS, le bouton
+        natif ignore `bg` (texte clair illisible sur fond blanc) et impose une
+        largeur minimale qui faisait sortir « Arrivée » de la barre latérale.
+        """
         bg_color = COLOR_CARD_BG if not active else COLOR_ROBOT
         fg_color = COLOR_TEXT if not active else "#11111B"
 
-        btn = tk.Button(
+        btn = tk.Label(
                 parent,
                 text=text,
                 font=(self.font_family, 9, "bold"),
                 bg=bg_color,
                 fg=fg_color,
-                relief=tk.FLAT,
+                padx=2,
+                pady=4,
                 cursor="hand2",
-                command=command,
         )
+        btn.bind("<Button-1>", lambda _event: command())
         return btn
+
+    def _search_runner(self):
+        """Algorithme choisi ; si le coloriage est actif, il note ses cases (F-037).
+
+        Le temps mesuré reste celui de la recherche : le dessin se fait après.
+        Lors d'une relance (F-034), le dernier essai remplace les précédents.
+        """
+        runner = runner_for(self.algorithm)
+        if not self.show_explored.get():
+            return runner
+
+        def recording(grid, start, end, time_limit_ms):
+            cells = []
+            result = runner(grid, start, end, time_limit_ms, explored_out=cells)
+            self._set_explored(cells)
+            return result
+
+        return recording
+
+    def _set_explored(self, cells):
+        """Remplace les cases coloriées ; ne redessine que celles qui changent."""
+        new = set(cells)
+        old = self.explored_cells
+        self.explored_cells = new
+        for r, c in old ^ new:
+            self.update_cell(r, c)
+
+    def toggle_show_explored(self):
+        """Case décochée : efface le coloriage. Cochée : visible au prochain calcul."""
+        if not self.show_explored.get():
+            self._set_explored([])
+
+    def update_obstacle_size(self, val):
+        """Curseur « taille des obstacles » : lu au prochain clic ou tick (F-035)."""
+        self.obstacle_size = max(1, int(float(val)))
 
     def update_speed(self, val):
         """Curseur de vitesse : pause = 550 − valeur (droite = plus lent)."""
@@ -687,6 +780,7 @@ class ModernPathfindingUI:
             self.random_tick_id = None
 
         self.grid = grid_from_scenario(scenario)
+        self.explored_cells = set()  # F-037 : coloriage de l'ancienne grille effacé
         self.start = tuple(scenario["start"])
         self.end = tuple(scenario["end"])
         self.robot_pos = self.start
@@ -789,6 +883,7 @@ class ModernPathfindingUI:
                 self.end,
                 self.random_rng,
                 RANDOM_OBSTACLE_DENSITY,
+                self.obstacle_size,
         )
         for cell in cells:
             self._apply_obstacle_change(cell, True)
@@ -806,6 +901,7 @@ class ModernPathfindingUI:
                 self.end,
                 self.random_rng,
                 self.random_rate,
+                self.obstacle_size,
         )
         freed = {cell for cell in to_free if self._apply_obstacle_change(cell, False)}
         blocked = {cell for cell in to_block if self._apply_obstacle_change(cell, True)}
@@ -908,9 +1004,17 @@ class ModernPathfindingUI:
     def update_cell(self, r, c):
         """Met à jour une seule case, seulement si l'affichage diffère."""
         value = self.grid[r][c]
-        if self.view.get((r, c)) == value:
+        # F-037 : une case vide explorée a sa propre couleur ; la clé du cache
+        # inclut ce drapeau pour redessiner quand il change.
+        explored = value in (EMPTY, PATH) and (r, c) in getattr(
+                self, "explored_cells", ()
+        )
+        key = (value, explored)
+        if self.view.get((r, c)) == key:
             return
         color, symbol = cell_style(value)
+        if explored:
+            color = COLOR_EXPLORED
         self.canvas.itemconfig(self.cell_items[(r, c)], fill=color)
         text_item = self.cell_texts.get((r, c))
         if text_item is not None:
@@ -920,7 +1024,7 @@ class ModernPathfindingUI:
             if symbol:
                 # Les marqueurs restent au-dessus de la ligne du chemin.
                 self.canvas.tag_raise(text_item)
-        self.view[(r, c)] = value
+        self.view[(r, c)] = key
 
     def draw_grid(self):
         """Recalcule l'affichage de toutes les cases (démarrage, reset, resize)."""
@@ -974,6 +1078,9 @@ class ModernPathfindingUI:
         """Clic simple : applique le mode d'édition courant à la case."""
         cell = self.get_cell_from_coord(event)
         if cell:
+            # F-035 : le clic décide une fois pour toutes poser ou effacer ;
+            # le glisser qui suit applique la même action.
+            self.paint_value = self.grid[cell[0]][cell[1]] != OBSTACLE
             self.modify_cell(cell)
 
     def on_drag(self, event):
@@ -987,19 +1094,23 @@ class ModernPathfindingUI:
         r, c = cell
         changed = set()
         if self.mode == "obstacle":
-            if (
-                    (r, c) != self.start
-                    and (r, c) != self.end
-                    and (r, c) != self.robot_pos
-            ):
-                was_obstacle = self.grid[r][c] == OBSTACLE
-                if self._apply_obstacle_change(cell, not was_obstacle):
-                    changed.add((r, c))
-                    # Même chemin que les ticks aléatoires : invalidation ou recalcul.
-                    if was_obstacle:
-                        self._after_obstacle_change(set(), {(r, c)})
-                    else:
-                        self._after_obstacle_change({(r, c)}, set())
+            # F-035 : un carré de `obstacle_size` cases centré sur le clic.
+            blocked = getattr(self, "paint_value", None)
+            if blocked is None:
+                blocked = self.grid[r][c] != OBSTACLE
+            size = getattr(self, "obstacle_size", 1)
+            cells = block_cells(cell, size, len(self.grid), len(self.grid[0]))
+            # _apply_obstacle_change écarte départ, arrivée et robot.
+            done = {
+                    other
+                    for other in cells
+                    if self._apply_obstacle_change(other, blocked)
+            }
+            # Même chemin que les ticks aléatoires : invalidation ou recalcul.
+            if done and blocked:
+                self._after_obstacle_change(done, set())
+            elif done:
+                self._after_obstacle_change(set(), done)
 
         elif self.mode == "start":
             if (
@@ -1120,7 +1231,7 @@ class ModernPathfindingUI:
                 self.robot_pos,
                 self.end,
                 self.time_limit_ms,
-                runner_for(self.algorithm),
+                self._search_runner(),
         )
         self.calc_time = elapsed_time
         self.explored_nodes = explored
@@ -1170,7 +1281,7 @@ class ModernPathfindingUI:
                             self.end,
                             self.current_path,
                             self.time_limit_ms,
-                            runner_for(self.algorithm),
+                            self._search_runner(),
                     )
             )
             notice = limit_status(
@@ -1226,7 +1337,7 @@ class ModernPathfindingUI:
                         self.end,
                         self.current_path,
                         self.time_limit_ms,
-                        runner_for(self.algorithm),
+                        self._search_runner(),
                 )
         )
         notice = limit_status(
@@ -1284,7 +1395,7 @@ class ModernPathfindingUI:
                 self.robot_pos,
                 self.end,
                 self.time_limit_ms,
-                runner_for(self.algorithm),
+                self._search_runner(),
         )
         self.calc_time = elapsed
         self.explored_nodes = explored
@@ -1315,6 +1426,7 @@ class ModernPathfindingUI:
         self.random_enabled.set(False)
         self.apply_random_seed()
         self.grid = create_grid()
+        self.explored_cells = set()  # F-037 : plus de coloriage après reset
         self.start = START_CELL
         self.end = END_CELL
         self.robot_pos = self.start
