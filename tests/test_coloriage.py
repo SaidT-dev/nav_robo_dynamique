@@ -35,7 +35,11 @@ def test_f037_cases_notees_egales_au_compte():
             cells = []
             path, _t, explored, _to = runner(grid, (0, 0), (39, 39), 1000, explored_out=cells)
             assert len(cells) == explored, name
-            assert len(set(cells)) == explored, f"{name} : doublon"
+            if name == "Anytime":
+                # Somme des passes : une case peut être revue d'une passe à l'autre.
+                assert len(set(cells)) <= explored, f"{name} : doublon"
+            else:
+                assert len(set(cells)) == explored, f"{name} : doublon"
             assert all(grid[r][c] != OBSTACLE for r, c in cells), name
 
 

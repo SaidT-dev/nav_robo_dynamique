@@ -9,7 +9,6 @@ Aucun import tkinter.
 """
 
 import random
-import subprocess
 import sys
 from collections import deque
 from pathlib import Path
@@ -157,12 +156,19 @@ def test_f038_borne_w_et_optimalite_300_grilles():
 def test_f038_echeance_dans_deuxieme_passe_garde_premier_chemin():
     from anytime import run_anytime_detailed
 
-    # Grande grille avec détour : la passe w=3 finit vite (< 256 nœuds), la
-    # passe w=2 explore au moins 256 nœuds avant d'être coupée.
+    # Grille 60x60 déterministe (graine 10, densité 30 %, coins 3x3 dégagés) :
+    # la passe w=3 finit en 188 nœuds (< 256), la passe w=2 est coupée au
+    # 256e nœud avant d'atteindre l'arrivée.
     rows, cols = 60, 60
-    grid = [[EMPTY for _ in range(cols)] for _ in range(rows)]
-    for r in range(rows - 5):
-        grid[r][30] = OBSTACLE
+    rng = random.Random(10)
+    grid = [
+        [OBSTACLE if rng.random() < 0.3 else EMPTY for _ in range(cols)]
+        for _ in range(rows)
+    ]
+    for r in range(3):
+        for c in range(3):
+            grid[r][c] = EMPTY
+            grid[rows - 1 - r][cols - 1 - c] = EMPTY
     start, end = (0, 0), (rows - 1, cols - 1)
     optimal = bfs_length(grid, start, end)
     assert optimal is not None and optimal > heuristic(start, end)

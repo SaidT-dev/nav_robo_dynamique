@@ -62,7 +62,7 @@ def path_is_valid(grid, start, end, path):
 
 def test_f015_signature_et_registre():
     assert DEFAULT_ALGORITHM == "A*"
-    assert tuple(ALGORITHMS) == ("A*", "BFS", "Dijkstra", "Greedy")
+    assert tuple(ALGORITHMS) == ("A*", "BFS", "Dijkstra", "Greedy", "Anytime")
     for name in ALGORITHMS:
         assert name in RUNNERS
         assert callable(RUNNERS[name])

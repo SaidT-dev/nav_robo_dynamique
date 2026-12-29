@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from algorithms import ALGORITHMS, RUNNERS
-from config import EMPTY, OBSTACLE
+from config import ANYTIME_WEIGHTS, EMPTY, OBSTACLE
 from model import in_bounds, neighbors
 from pathfinding import heuristic, run_astar
 
@@ -101,7 +101,9 @@ def test_f021_explored_borne_par_cases_libres():
             _path, _elapsed, explored, _timed_out = RUNNERS[name](
                 grid, start, end, 60000
             )
-            assert explored <= limit, name
+            # Anytime additionne les nœuds de toutes ses passes.
+            passes = len(ANYTIME_WEIGHTS) if name == "Anytime" else 1
+            assert explored <= passes * limit, name
 
 
 def test_f021_f_score_absent_de_run_astar():

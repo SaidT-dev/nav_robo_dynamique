@@ -18,11 +18,12 @@ import heapq
 import time
 from collections import deque
 
+from anytime import run_anytime
 from config import OBSTACLE, TIME_LIMIT_MS
 from model import in_bounds, neighbors
 from pathfinding import TIMEOUT_CHECK_EVERY, heuristic, run_astar
 
-ALGORITHMS = ("A*", "BFS", "Dijkstra", "Greedy")
+ALGORITHMS = ("A*", "BFS", "Dijkstra", "Greedy", "Anytime")
 DEFAULT_ALGORITHM = "A*"
 
 
@@ -216,6 +217,7 @@ RUNNERS = {
     "BFS": run_bfs,
     "Dijkstra": run_dijkstra,
     "Greedy": run_greedy,
+    "Anytime": run_anytime,
 }
 
 

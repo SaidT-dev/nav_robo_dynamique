@@ -7,6 +7,11 @@ END_CELL = (ROWS - 3, COLS - 3)
 # Borne de calcul par défaut d'A*, en millisecondes (F-003).
 TIME_LIMIT_MS = 100
 
+# Recherche initiale anytime (F-038) : passes d'A* pondéré avec poids
+# décroissants, jusqu'à A* exact (w = 1). La borne de sous-optimalité d'une
+# passe est w x longueur optimale.
+ANYTIME_WEIGHTS = (3.0, 2.0, 1.5, 1.0)
+
 # Relance après un timeout sans aucun chemin (F-034) : la limite double à
 # chaque essai, avec un plancher de 10 ms (0 ms doublerait à l'infini) et un
 # plafond de 2000 ms (au-delà, on arrête et on prévient l'utilisateur).
