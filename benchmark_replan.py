@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from config import EMPTY, OBSTACLE
+from config import EMPTY, OBSTACLE, REPAIR_MAX_EXPANSIONS
 from simulation import block_cells, path_is_clear, refreshed_path
 
 DEFAULT_SIZES = "100x100,200x200"
@@ -245,6 +245,7 @@ def run_case(
         "local_expansions": mean_or_none(
             [r["stats"]["expansions"] for r in local]
         ),
+        "local_exp_ratio": None,
         "fallback_expansions": mean_or_none(
             [r["explored"] for r in fallback]
         ),
@@ -256,6 +257,10 @@ def run_case(
         "ratio_mean": mean_or_none(ratios_true),
         "ratio_max": max_or_none(ratios_true),
     }
+    if stats["local_expansions"] is not None:
+        stats["local_exp_ratio"] = (
+            stats["local_expansions"] / REPAIR_MAX_EXPANSIONS
+        )
     return stats, excluded, attempts
 
 
@@ -295,10 +300,11 @@ def write_markdown(path, rows, meta):
         "l'obstacle.",
         "",
         "| Taille | Densité | Obst. | Grilles | Réparées locales | "
-        "Repli global | Expans. locales | Expans. repli global | "
-        "Expans. A* global | Temps repair=True (ms) | "
-        "Temps repair=False (ms) | Ratio long. moy. | Ratio long. max |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "Repli global | Expans. locales | Ratio exp. locales (après/400) | "
+        "Expans. repli global | Expans. A* global | "
+        "Temps repair=True (ms) | Temps repair=False (ms) | "
+        "Ratio long. moy. | Ratio long. max |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
         (
@@ -309,6 +315,7 @@ def write_markdown(path, rows, meta):
             local,
             fallback,
             local_exp,
+            local_exp_ratio,
             fallback_exp,
             global_exp,
             time_true,
@@ -319,7 +326,8 @@ def write_markdown(path, rows, meta):
         lines.append(
             f"| {size_label} | {density_label} | {obstacle_size} | "
             f"{count} | {local}/{count} | {fallback} | "
-            f"{fmt(local_exp, 1)} | {fmt(fallback_exp, 1)} | "
+            f"{fmt(local_exp, 1)} | {fmt(local_exp_ratio)} | "
+            f"{fmt(fallback_exp, 1)} | "
             f"{fmt(global_exp, 1)} | {fmt(time_true)} | "
             f"{fmt(time_false)} | {fmt(ratio_mean)} | "
             f"{fmt(ratio_max)} |"
@@ -329,8 +337,10 @@ def write_markdown(path, rows, meta):
         "Lecture : « Réparées locales » compte les chemins acceptés par "
         "`repair_path` ; « Repli global » ceux qui retombent sur la recherche "
         "globale. Les expansions locales portent sur les cas réparés "
-        "localement ; les expansions A* global sur `repair=False`. Le temps "
-        "est mesuré autour de `refreshed_path` (ms), repli compris pour "
+        "localement ; le ratio les divise par 400 (valeur avant le LOT 16 "
+        "bis) et vaut « - » sans cas réparé localement. Les expansions A* "
+        "global sur `repair=False`. Le temps est mesuré autour de "
+        "`refreshed_path` (ms), repli compris pour "
         "`repair=True`. Le ratio est la longueur du chemin réparé divisé par "
         "la longueur optimale BFS du nouvel état ; il vaut « - » sans cas "
         "valide.",
@@ -428,6 +438,7 @@ def main(argv=None):
                         stats["local"],
                         stats["fallback"],
                         stats["local_expansions"],
+                        stats["local_exp_ratio"],
                         stats["fallback_expansions"],
                         stats["global_expansions"],
                         stats["time_true"],
