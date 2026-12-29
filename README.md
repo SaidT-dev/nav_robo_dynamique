@@ -4,7 +4,8 @@ Projet Master 1 — algorithmique avancée (thème 2). Grille 100×100, robot,
 destination, obstacles fixes ou aléatoires, chemin tracé par une ligne et
 recalculé quand un obstacle le bloque. A* est l'algorithme par défaut ; BFS,
 Dijkstra, Greedy et Anytime (recherche anytime à poids décroissants) sont
-comparables dans l'interface.
+comparables dans l'interface. Un obstacle apparu sur le chemin tente d'abord
+une réparation locale bornée avant le repli sur A* global.
 
 ## Prérequis
 
@@ -35,7 +36,7 @@ python3 tests/run_all.py
 
 Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
 script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 121 tests.
+d'échec. Le total attendu est d'au moins 132 tests.
 
 ## Fenêtre
 
@@ -67,6 +68,19 @@ python3 benchmark.py --limits 1,2,5,20,100
 longueur/optimale, temps moyen, passes terminées) sans toucher à
 `audit/RESULTATS.md`. Sans `--limits`, le benchmark classique reste inchangé.
 
+Pour comparer la réparation locale et le repli A* global (100×100 et 200×200,
+densités 10/20/30 %, 20 grilles par cas, tailles d'obstacle 1 à 5, graine
+20261115) :
+
+```fish
+python3 benchmark_replan.py
+```
+
+Écrit `audit/RESULTATS_REPARATION.md` (part des cas réparés localement,
+replis globaux, expansions locales contre A* global, temps moyen, ratio de
+longueur à l'optimal en moyenne et au maximum) sans toucher aux autres
+fichiers de résultats.
+
 ## Structure
 
 - `main.py` : point d'entrée, crée la fenêtre Tk et lance la boucle.
@@ -75,10 +89,11 @@ longueur/optimale, temps moyen, passes terminées) sans toucher à
 - `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps (inchangé).
 - `anytime.py` : recherche initiale anytime (passes d'A* pondéré, échéance partagée, détail des passes).
 - `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut A*).
-- `simulation.py` : décisions pures du robot (chemins, obstacles, messages).
+- `simulation.py` : décisions pures du robot (chemins, obstacles, messages, `repair_path` de réparation locale).
 - `scenario.py` : lecture et validation du format JSON de scénario.
 - `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, dessin, animation, replanification.
 - `benchmark.py` : mesures comparatives en ligne de commande (`--limits` pour A* / Anytime).
+- `benchmark_replan.py` : mesures de la réparation locale et du repli A* global.
 - `scenarios/` : trois scénarios de soutenance (`*.json`).
 - `tests/` : tests sans Tk et lanceur `tests/run_all.py`.
 - `audit/` : audit des constats, journal des lots, résultats du benchmark.
@@ -105,6 +120,29 @@ détour sans toucher les voisins du chemin. Un seul recalcul a lieu par tick,
 même si plusieurs cases changent. Mesure sur 100×100, 200 ticks, graine
 20261114 : 2 recalculs (1,93–2,19 ms) avant, 100 recalculs (47,54–52,64 ms)
 après, soit environ 0,5 ms par recalcul.
+
+## Réparation locale (stratégie hybride B+A, partie A)
+
+Quand un obstacle apparaît sur le chemin, `repair_path` prend la dernière
+case libre avant le premier blocage (ou le robot si la case suivante est
+bloquée), puis cherche par BFS multi-cibles 4 directions, limité à
+`REPAIR_MAX_EXPANSIONS = 400` nœuds, le plus court détour vers une case libre
+du chemin situé après le dernier blocage. Le détour retenu minimise préfixe
++ détour + suffixe. Il est accepté si sa longueur totale reste
+`<= (1 + REPAIR_MARGIN) ×` l'ancien chemin restant, avec
+`REPAIR_MARGIN = 0.10` ; sinon `refreshed_path` retombe sur la recherche
+globale avec la relance F-034 inchangée. Un chemin partiel, vide, une arrivée
+bloquée ou l'absence de recollement ne tentent pas de réparation. Les
+disparitions d'obstacles restent en recalcul global (F-033), et les obstacles
+qui apparaissent sur un chemin encore praticable ne changent rien.
+
+Garantie : quand un obstacle apparaît, l'ancien chemin optimal est une borne
+basse du nouvel optimal (on retire des cases libres). Accepter à 1,10 ×
+l'ancien borne donc le chemin réparé à 1,10 × le nouvel optimal. Si l'ancien
+chemin venait de l'anytime avec une borne `w`, la garantie devient
+`1,10 × w ×` optimal. La marge de 10 % accepte les petits détours locaux
+(quelques pas de plus) tout en rejetant les détours beaucoup plus longs, que
+le repli A* résout de façon optimale.
 
 ## Recherche anytime
 

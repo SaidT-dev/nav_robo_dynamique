@@ -10,7 +10,9 @@ Les numéros de fonctions sont ceux du code actuel.
    lire.
 2. `ROWS, COLS = 100, 100` fixe la grille par défaut ; `START_CELL` et
    `END_CELL` fixent les extrémités initiales.
-3. `TIME_LIMIT_MS = 100` est la borne par défaut de la recherche.
+3. `TIME_LIMIT_MS = 100` est la borne par défaut de la recherche ;
+   `REPAIR_MARGIN = 0.10` et `REPAIR_MAX_EXPANSIONS = 400` bornent la
+   réparation locale (LOT 16).
 4. Les obstacles aléatoires ont une densité initiale de 10 %, deux cases
    modifiées par tick et une graine fixe `20261114`.
 5. `RANDOM_TICK_MS = 300` sépare la cadence des obstacles de l'animation.
@@ -130,8 +132,10 @@ Les numéros de fonctions sont ceux du code actuel.
    praticable.
 3. `next_free_step` retourne la prochaine case du chemin si elle est libre,
    sinon `None`.
-4. `refreshed_path` renvoie le chemin encore valide sans recherche, ou
-   recalcule avec la fonction passée en paramètre, relance F-034 comprise.
+4. `refreshed_path` renvoie le chemin encore valide sans recherche, sinon
+   tente `repair_path` (option `repair=True`) puis recalcule avec la fonction
+   passée en paramètre, relance F-034 comprise. `stats` optionnel reçoit
+   `method` (`local`, `global`, `aucune`), `expansions`, `length`.
 5. Son retour est un 6-tuple : chemin, durée, nœuds, timeout du dernier
    essai, `replanned`, dernière limite utilisée.
 6. `path_matches` vérifie que le chemin part d'une case voisine du robot et
@@ -145,6 +149,19 @@ Les numéros de fonctions sont ceux du code actuel.
 10. `freed_cells_need_replan` décide en O(1) : au moins une case libérée ET
     un chemin courant. `next_retry_limit`, `search_with_retry` et
     `limit_status` gèrent la relance après un timeout sans chemin (F-034).
+11. `repair_path(grid, robot_pos, end, path, margin, max_expansions)` ne
+    répare qu'un chemin complet contenant une case bloquée : ancrage sur la
+    dernière case libre avant le premier blocage (ou le robot), BFS
+    multi-cibles 4 directions limité à 400 nœuds vers les cases libres après
+    le dernier blocage, minimisation préfixe + détour + suffixe. Retourne
+    `(chemin ou None, expansions)` ; aucun état global.
+12. Garantie et marge : un obstacle retire des cases libres, donc l'ancien
+    chemin optimal est une borne basse du nouvel optimal ; accepter à
+    `(1 + 0.10) ×` l'ancien borne le chemin réparé à `1,10 ×` optimal, et à
+    `1,10 × w ×` optimal si l'ancien venait de l'anytime (borne `w`). La
+    marge de 10 % accepte les petits détours et laisse les longs à A* global.
+    Un chemin partiel, vide, une arrivée bloquée ou sans recollement ne sont
+    pas réparés ; les disparitions restent en recalcul global (F-033).
 
 ## `ui.py` — interface Tk
 
@@ -215,7 +232,26 @@ Les numéros de fonctions sont ceux du code actuel.
     écrit `audit/RESULTATS_ANYTIME.md` sans modifier `audit/RESULTATS.md`.
     Sans `--limits`, le benchmark classique reste inchangé.
 
-## Les 5 décisions à justifier
+## `benchmark_replan.py` — réparation locale contre repli global
+
+1. CLI sans Tk, lançable par `python3 benchmark_replan.py`, graine fixe
+   20261115.
+2. Pour 100×100 et 200×200, densités 10/20/30 %, 20 grilles utilisables par
+   cas et tailles d'obstacle 1 à 5 : calcule le chemin optimal BFS, pose un
+   obstacle carré sur ce chemin (sans couvrir départ ni arrivée), puis compare
+   `repair=True` et `repair=False` via `refreshed_path`.
+3. Mesure la part des cas réparés localement, le nombre de replis globaux,
+   les expansions locales contre celles d'A* global, le temps total autour de
+   `refreshed_path`, et le ratio de longueur à l'optimal (moyenne et maximum).
+4. Écrit `audit/RESULTATS_REPARATION.md` (machine, Python, date, graine,
+   grilles exclues) sans toucher à `audit/RESULTATS.md` ni
+   `audit/RESULTATS_ANYTIME.md`.
+5. Résultats typiques : à faible densité et petit obstacle, 20/20 cas
+   réparés localement en 400 expansions contre environ 600–2000 pour A* global,
+   avec un ratio maximal sous 1,10 ; en forte densité et gros obstacle, une
+   partie retombe en global, ce qui borne la longueur.
+
+## Décisions à justifier
 
 ### 1. Quatre directions plutôt que huit
 
@@ -287,6 +323,21 @@ relancé : il est utilisable et le robot replanifie au pas suivant. Quand la
 limite a été élargie, le statut affiche « Limite élargie à X ms » ; si le
 plafond est atteint sans chemin, « Temps de calcul insuffisant » et le robot
 s'arrête. L'indicateur « temps dépassé » décrit le dernier essai.
+
+### 7. Réparation locale et marge de 10 % (LOT 16)
+
+Quand un obstacle apparaît sur le chemin, l'ancien chemin optimal est une
+borne basse du nouvel optimal : retirer des cases libres ne peut que
+raccourcir l'ensemble des chemins possibles. Accepter un détour jusqu'à
+`1,10 ×` l'ancien chemin restant garantit donc une longueur `<= 1,10 ×` le
+nouvel optimal ; si l'ancien venait de l'anytime avec la borne `w`, la
+garantie se multiplie en `1,10 × w ×` optimal. La réparation est un BFS
+multi-cibles limité à 400 nœuds, sans état global ; au-delà de la marge ou
+du budget, `refreshed_path` retombe sur A* global et sa relance F-034. La
+marge de 10 % laisse passer les détours courts (un obstacle d'une case coûte
+souvent +2 pas) tout en refusant les grands contours où A* global est plus
+sûr. Les obstacles qui disparaissent restent traités par recalcul global
+(F-033), car la réparation ne concerne que les apparitions sur le chemin.
 
 ## Questions probables, module par module
 
@@ -400,6 +451,14 @@ s'arrête. L'indicateur « temps dépassé » décrit le dernier essai.
 10. Que se passe-t-il si le robot est déjà sur l'arrivée ?
 11. Pourquoi relancer après un timeout sans chemin, avec quelles bornes
     (F-034) ?
+12. Pourquoi une réparation locale plutôt qu'un A* global à chaque obstacle ?
+    Le BFS local coûte au plus 400 expansions et évite d'explorer toute la
+    grille pour un petit détour ; A* reste le repli si le détour est trop long.
+13. Pourquoi la marge de 10 % et quelle garantie ?
+    L'ancien chemin est une borne basse après apparition d'un obstacle ;
+    accepter jusqu'à 1,10 × l'ancien garantit 1,10 × le nouvel optimal
+    (1,10 × w × si l'ancien venait de l'anytime). La marge laisse passer les
+    petits détours et rejette les grands.
 
 ### `ui.py`
 
