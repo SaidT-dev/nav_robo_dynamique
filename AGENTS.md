@@ -16,7 +16,8 @@ Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoi
 # Décisions
 - Stratégie hybride B+A : B = recherche initiale anytime (A* pondéré avec poids décroissants jusqu'à A* exact), A = replanification par réparation locale avec repli sur A* global (lot 16). Un chemin réparé est accepté si sa longueur <= (1 + REPAIR_MARGIN) x longueur de l'ancien chemin restant (REPAIR_MARGIN = 0.10), sinon repli sur la recherche globale (relance F-034 inchangée) ; les obstacles qui disparaissent restent traités par recalcul global (F-033).
 - Garantie de réparation : quand un obstacle apparaît, l'ancien chemin optimal est une borne basse du nouvel optimal (on retire des cases libres) ; accepter à 1,10 x l'ancien borne donc le chemin réparé à 1,10 x le nouvel optimal. Si l'ancien chemin venait de l'anytime avec une borne w, la borne devient 1,10 x w x optimal. La marge de 10 % accepte les petits détours locaux et rejette les détours trop longs, laissés à A* global.
-- L'A* actuel (`pathfinding.run_astar`) reste intact : référence de comparaison et algorithme par défaut tant que les mesures ne montrent pas mieux.
+- Stratégie hybride B+A : B = recherche initiale Anytime (`anytime.py`) ; A = replanification par réparation locale avec repli global (`simulation.repair_path`, LOT 16 et 16 bis).
+- DÉCISION D'ÉQUIPE (LOT 17) : `DEFAULT_ALGORITHM` devient `"Anytime"` ; A* reste au menu comme référence. `pathfinding.run_astar`, `anytime.py` et `repair_path` restent inchangés.
 - Réparation LOT 16 bis : le BFS local interdit les cases du préfixe `cells[:first_blocked]` et `robot_pos`, sauf l'ancre, pour éviter toute case répétée ; arrêt anticipé dès que `first_blocked + steps >= best_total` ou `first_blocked + steps > (1 + margin) x len(cells)`, la borne `REPAIR_MAX_EXPANSIONS` restant. Un détour qui exige un retour en arrière retombe sur la recherche globale.
 - `docs/STRATEGIE.md` expliquera la stratégie au lot 17.
 
