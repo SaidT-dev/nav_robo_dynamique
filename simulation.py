@@ -373,10 +373,15 @@ def repair_path(
     best_index = None
     best_total = None
 
+    limit_total = (1 + margin) * len(cells) + 1e-9
     while queue and expansions < max_expansions:
         current = queue.popleft()
-        expansions += 1
         steps = distance[current]
+        if best_total is not None and first_blocked + steps >= best_total:
+            break
+        if first_blocked + steps > limit_total:
+            break
+        expansions += 1
         index = targets.get(current)
         if index is not None:
             total = first_blocked + steps + (len(cells) - 1 - index)
