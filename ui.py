@@ -163,7 +163,7 @@ class ModernPathfindingUI:
         self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
         self.timed_out = False
 
-        # Algorithme courant (F-015) : A* par défaut, choix dans le panneau.
+        # Algorithme courant (F-015) : Anytime par défaut, choix dans le panneau.
         self.algorithm = DEFAULT_ALGORITHM
         # LOT 17 : réparation locale activée par défaut (stratégie hybride B+A).
         self.repair_enabled = tk.BooleanVar(value=True)

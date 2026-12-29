@@ -2,10 +2,11 @@
 
 Projet Master 1 — algorithmique avancée (thème 2). Grille 100×100, robot,
 destination, obstacles fixes ou aléatoires, chemin tracé par une ligne et
-recalculé quand un obstacle le bloque. A* est l'algorithme par défaut ; BFS,
-Dijkstra, Greedy et Anytime (recherche anytime à poids décroissants) sont
-comparables dans l'interface. Un obstacle apparu sur le chemin tente d'abord
-une réparation locale bornée avant le repli sur A* global.
+recalculé quand un obstacle le bloque. Anytime (recherche anytime à poids
+décroissants) est l'algorithme par défaut de la stratégie hybride B+A ; A*
+reste au menu comme référence, avec BFS, Dijkstra et Greedy. Un obstacle
+apparu sur le chemin tente d'abord une réparation locale bornée avant le
+repli sur un calcul global.
 
 ## Prérequis
 
@@ -88,7 +89,7 @@ fichiers de résultats.
 - `model.py` : grille et voisins, sans Tk.
 - `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps (inchangé).
 - `anytime.py` : recherche initiale anytime (passes d'A* pondéré, échéance partagée, détail des passes).
-- `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut A*).
+- `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut Anytime, A* référence).
 - `simulation.py` : décisions pures du robot (chemins, obstacles, messages, `repair_path` de réparation locale).
 - `scenario.py` : lecture et validation du format JSON de scénario.
 - `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, dessin, animation, replanification.

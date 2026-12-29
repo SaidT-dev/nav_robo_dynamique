@@ -10,8 +10,8 @@ l'interface s'en sert pour colorier les cases explorées.
 
 Le chemin exclut le départ et inclut l'arrivée ; `None` signifie qu'aucun
 chemin n'a été trouvé. `nœuds_explorés` compte les nœuds uniques développés
-(une seule fois par case). A* délègue à `run_astar` : son comportement ne
-change pas, il reste l'algorithme par défaut.
+(une seule fois par case). A* délègue à `run_astar` (référence) ; Anytime
+est l'algorithme par défaut (stratégie hybride B+A, LOT 17).
 """
 
 import heapq
@@ -24,7 +24,7 @@ from model import in_bounds, neighbors
 from pathfinding import TIMEOUT_CHECK_EVERY, heuristic, run_astar
 
 ALGORITHMS = ("A*", "BFS", "Dijkstra", "Greedy", "Anytime")
-DEFAULT_ALGORITHM = "A*"
+DEFAULT_ALGORITHM = "Anytime"
 
 
 def _reconstruct(came_from, node):
