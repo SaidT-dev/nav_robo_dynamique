@@ -339,7 +339,226 @@ def test_garantie_300_grilles_aleatoires():
             )
     assert not failures, "\n".join(failures[:10])
     assert tested > 0
+    assert accepted >= tested // 3, (
+        f"trop peu de réparations locales acceptées : "
+        f"{accepted}/{tested} (seuil {tested // 3})"
+    )
     print(f"     réparations locales acceptées : {accepted}/{tested}")
+
+
+def reference_repair_path(
+        grid,
+        robot_pos,
+        end,
+        path,
+        margin=REPAIR_MARGIN,
+        max_expansions=REPAIR_MAX_EXPANSIONS,
+):
+    """Ancien repair_path complet : BFS sans arrêt anticipé ni interdiction."""
+    if not path:
+        return None, 0, None
+    cells = [tuple(cell) for cell in path]
+    if cells[-1] != tuple(end) or not is_free(grid, end):
+        return None, 0, None
+    blocked = [
+        index for index, cell in enumerate(cells)
+        if not is_free(grid, cell)
+    ]
+    if not blocked:
+        return list(path), 0, None
+    first_blocked = blocked[0]
+    last_blocked = blocked[-1]
+    anchor = (
+        cells[first_blocked - 1]
+        if first_blocked > 0
+        else tuple(robot_pos)
+    )
+    if not is_free(grid, anchor):
+        return None, 0, None
+    targets = {}
+    for index in range(last_blocked + 1, len(cells)):
+        cell = cells[index]
+        if is_free(grid, cell):
+            targets[cell] = index
+    if not targets:
+        return None, 0, None
+    rows, cols = len(grid), len(grid[0])
+    parent = {anchor: None}
+    distance = {anchor: 0}
+    queue = deque([anchor])
+    expansions = 0
+    best_cell = None
+    best_index = None
+    best_total = None
+    while queue and expansions < max_expansions:
+        current = queue.popleft()
+        expansions += 1
+        steps = distance[current]
+        index = targets.get(current)
+        if index is not None:
+            total = first_blocked + steps + (len(cells) - 1 - index)
+            if best_total is None or total < best_total:
+                best_total = total
+                best_cell = current
+                best_index = index
+        if expansions >= max_expansions:
+            break
+        r, c = current
+        for dr, dc in STEPS:
+            nr, nc = r + dr, c + dc
+            if not (0 <= nr < rows and 0 <= nc < cols):
+                continue
+            neighbor = (nr, nc)
+            if neighbor in parent or not is_free(grid, neighbor):
+                continue
+            parent[neighbor] = current
+            distance[neighbor] = steps + 1
+            queue.append(neighbor)
+    if best_cell is None:
+        return None, expansions, None
+    if best_total > (1 + margin) * len(cells) + 1e-9:
+        return None, expansions, None
+    detour = []
+    node = best_cell
+    while node != anchor:
+        detour.append(node)
+        node = parent[node]
+    detour.reverse()
+    prefix = cells[:first_blocked] if first_blocked > 0 else []
+    repaired = prefix + detour + cells[best_index + 1:]
+    return repaired, expansions, detour
+
+
+def test_equivalence_300_grilles_reference():
+    rng = random.Random(SEED)
+    start = (0, 0)
+    for index in range(GRID_COUNT):
+        rows, cols = SIZES[index % len(SIZES)]
+        density = DENSITIES[index % len(DENSITIES)]
+        grid = random_grid(rng, rows, cols, density)
+        end = (rows - 1, cols - 1)
+        old = bfs_path(grid, start, end)
+        if not old or len(old) < 2:
+            continue
+        cell = rng.choice(old[:-1])
+        size = rng.randint(1, MAX_OBSTACLE_SIZE)
+        square = block_cells(cell, size, rows, cols)
+        if start in square or end in square:
+            continue
+        blocked_grid = [row[:] for row in grid]
+        for r, c in square:
+            blocked_grid[r][c] = OBSTACLE
+        ref_path, ref_exp, ref_detour = reference_repair_path(
+            blocked_grid, start, end, old
+        )
+        new_path, new_exp = repair_path(
+            blocked_grid,
+            start,
+            end,
+            old,
+            REPAIR_MARGIN,
+            REPAIR_MAX_EXPANSIONS,
+        )
+        assert new_exp <= ref_exp, (
+            f"grille {index}: nouvelles expansions {new_exp} > "
+            f"référence {ref_exp}"
+        )
+        blocked_index = next(
+            i for i, c in enumerate(old)
+            if not is_free(blocked_grid, c)
+        )
+        anchor = old[blocked_index - 1] if blocked_index > 0 else start
+        forbidden = set(old[:blocked_index])
+        forbidden.add(start)
+        forbidden.discard(anchor)
+        passes_forbidden = ref_detour is not None and any(
+            c in forbidden for c in ref_detour
+        )
+        if ref_path is None or not passes_forbidden:
+            ref_length = len(ref_path) if ref_path is not None else None
+            new_length = len(new_path) if new_path is not None else None
+            assert new_length == ref_length, (
+                f"grille {index}: longueur nouvelle {new_length} != "
+                f"référence {ref_length}"
+            )
+
+
+def test_petit_detour_expansions_faibles():
+    robot, end = (0, 0), (0, 99)
+    grid = make_grid(100, 100)
+    old = straight_path(robot, end)
+    grid[0][98] = OBSTACLE
+    repaired, expansions = repair_path(
+        grid, robot, end, old, REPAIR_MARGIN, REPAIR_MAX_EXPANSIONS
+    )
+    assert repaired is not None
+    assert_valid_path(grid, robot, end, repaired)
+    assert len(repaired) <= (1 + REPAIR_MARGIN) * len(old)
+    assert expansions <= 80, f"expansions locales : {expansions}"
+
+
+def test_aucune_case_repete_sur_300_grilles():
+    rng = random.Random(SEED)
+    start = (0, 0)
+    failures = []
+    for index in range(GRID_COUNT):
+        rows, cols = SIZES[index % len(SIZES)]
+        density = DENSITIES[index % len(DENSITIES)]
+        grid = random_grid(rng, rows, cols, density)
+        end = (rows - 1, cols - 1)
+        old = bfs_path(grid, start, end)
+        if not old or len(old) < 2:
+            continue
+        cell = rng.choice(old[:-1])
+        size = rng.randint(1, MAX_OBSTACLE_SIZE)
+        square = block_cells(cell, size, rows, cols)
+        if start in square or end in square:
+            continue
+        blocked_grid = [row[:] for row in grid]
+        for r, c in square:
+            blocked_grid[r][c] = OBSTACLE
+        repaired, _expansions = repair_path(
+            blocked_grid,
+            start,
+            end,
+            old,
+            REPAIR_MARGIN,
+            REPAIR_MAX_EXPANSIONS,
+        )
+        if repaired is None:
+            continue
+        if len(set(repaired)) != len(repaired):
+            failures.append(
+                f"grille {index}: case répétée dans le chemin réparé"
+            )
+        if start in repaired:
+            failures.append(
+                f"grille {index}: position du robot dans le chemin réparé"
+            )
+    assert not failures, "\n".join(failures[:10])
+
+
+def test_retour_arriere_prefixe_repli_global():
+    robot, end = (2, 0), (2, 10)
+    grid = make_grid(4, 12)
+    old = straight_path(robot, end)
+    for cell in (
+        (2, 5),
+        (1, 2), (1, 3), (1, 4),
+        (3, 2), (3, 3), (3, 4),
+    ):
+        grid[cell[0]][cell[1]] = OBSTACLE
+    repaired, _expansions = repair_path(
+        grid, robot, end, old, REPAIR_MARGIN, REPAIR_MAX_EXPANSIONS
+    )
+    assert repaired is None
+    stats = {}
+    fresh, _elapsed, _explored, _timeout, replanned, _limit = refreshed_path(
+        grid, robot, end, old, 1000, repair=True, stats=stats
+    )
+    assert replanned is True
+    assert stats["method"] == "global"
+    assert_valid_path(grid, robot, end, fresh)
 
 
 def test_determinisme_reparation():
