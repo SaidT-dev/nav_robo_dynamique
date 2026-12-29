@@ -16,14 +16,19 @@ from config import (
     EMPTY,
     MAX_OBSTACLE_SIZE,
     OBSTACLE,
+    RANDOM_OBSTACLE_DENSITY,
     REPAIR_MARGIN,
     REPAIR_MAX_EXPANSIONS,
 )
 from pathfinding import run_astar
 from simulation import (
     block_cells,
+    freed_cells_need_replan,
     is_free,
+    next_free_step,
     path_is_clear,
+    random_obstacle_changes,
+    random_obstacle_field,
     repair_path,
     refreshed_path,
 )
@@ -398,6 +403,89 @@ def test_refreshed_path_repair_false_comportement_actuel():
     assert stats["length"] == len(repaired)
     assert_valid_path(grid, robot, end, repaired)
     assert len(calls) == 1
+
+
+def test_robustesse_200_ticks_reparation():
+    rows = cols = 100
+    grid = [[EMPTY for _ in range(cols)] for _ in range(rows)]
+    robot_pos = (2, 2)
+    end = (52, 52)
+    rng = random.Random(20261114)
+    path = []
+    moves = 0
+    no_path = False
+    replans = 0
+    methods = {"local": 0, "global": 0, "aucune": 0}
+    for r, c in random_obstacle_field(
+        grid, robot_pos, end, rng, RANDOM_OBSTACLE_DENSITY
+    ):
+        grid[r][c] = OBSTACLE
+
+    for _ in range(200):
+        if robot_pos == end:
+            break
+        blocks, frees = random_obstacle_changes(
+            grid, robot_pos, end, rng, 2
+        )
+        for r, c in frees:
+            grid[r][c] = EMPTY
+        shortcut = freed_cells_need_replan(path, frees)
+        for r, c in blocks:
+            grid[r][c] = OBSTACLE
+        blocked = any(cell in path for cell in blocks)
+        if shortcut or blocked or not path or not path_is_clear(grid, path):
+            stats = {}
+            fresh, _elapsed, _explored, _timeout, replanned, _limit = (
+                refreshed_path(
+                    grid, robot_pos, end, path, 100, repair=True, stats=stats
+                )
+            )
+            methods[stats["method"]] += 1
+            if replanned:
+                replans += 1
+            if not fresh:
+                path = []
+                no_path = True
+                break
+            path = list(fresh)
+        step = next_free_step(grid, path)
+        if step is None:
+            stats = {}
+            fresh, _elapsed, _explored, _timeout, replanned, _limit = (
+                refreshed_path(
+                    grid, robot_pos, end, path, 100, repair=True, stats=stats
+                )
+            )
+            methods[stats["method"]] += 1
+            if replanned:
+                replans += 1
+            if not fresh:
+                path = []
+                no_path = True
+                break
+            path = list(fresh)
+            step = next_free_step(grid, path)
+            if step is None:
+                no_path = True
+                break
+        assert grid[step[0]][step[1]] != OBSTACLE, (
+            "le robot ne traverse pas d'obstacle"
+        )
+        robot_pos = step
+        if path:
+            path.pop(0)
+        moves += 1
+
+    assert robot_pos == end or no_path
+    assert robot_pos != end or not no_path
+    assert moves > 0
+    print(
+        f"     LOT 16 : {moves} pas, {replans} replanifications, "
+        f"locales={methods['local']}, globales={methods['global']}, "
+        f"aucune={methods['aucune']}, "
+        f"arrivée={'oui' if robot_pos == end else 'non'}, "
+        f"aucun_chemin={no_path}"
+    )
 
 
 if __name__ == "__main__":
