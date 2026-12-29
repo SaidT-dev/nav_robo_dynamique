@@ -143,6 +143,18 @@ def test_f026_les_trois_scenarios_sont_valides():
   assert len(n3["obstacles"]) > len(n2["obstacles"])
 
 
+def test_n4_hybride_charge_et_valide():
+  scenario = load_scenario(SCENARIOS / "n4_hybride.json")
+  assert scenario["rows"] == 100 and scenario["cols"] == 100
+  assert 1500 <= len(scenario["obstacles"]) <= 2000
+  assert scenario["random_obstacles"] is True
+  assert scenario["algorithm"] == "Anytime"
+  assert scenario["time_limit_ms"] == 1
+  grid = grid_from_scenario(scenario)
+  assert grid[scenario["start"][0]][scenario["start"][1]] != 0
+  assert grid[scenario["end"][0]][scenario["end"][1]] != 0
+
+
 def test_f026_interface_reliee_aux_dialogues():
   import ui
 
