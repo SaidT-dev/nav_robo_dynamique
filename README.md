@@ -3,7 +3,8 @@
 Projet Master 1 — algorithmique avancée (thème 2). Grille 100×100, robot,
 destination, obstacles fixes ou aléatoires, chemin tracé par une ligne et
 recalculé quand un obstacle le bloque. A* est l'algorithme par défaut ; BFS,
-Dijkstra et Greedy sont comparables dans l'interface.
+Dijkstra, Greedy et Anytime (recherche anytime à poids décroissants) sont
+comparables dans l'interface.
 
 ## Prérequis
 
@@ -34,7 +35,7 @@ python3 tests/run_all.py
 
 Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
 script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 102 tests.
+d'échec. Le total attendu est d'au moins 121 tests.
 
 ## Fenêtre
 
@@ -55,17 +56,29 @@ Sans Tk : tailles, densités, graine et nombre de grilles sont paramétrables
 (`python3 benchmark.py --help`). Écrit `benchmark.csv` (ignoré par git) et
 `audit/RESULTATS.md`. Durée typique : environ 75 s.
 
+Pour comparer A* et Anytime à des budgets donnés (100×100 et 200×200, densités
+10, 20, 30 %, 20 grilles, graine 20261115) :
+
+```fish
+python3 benchmark.py --limits 1,2,5,20,100
+```
+
+Écrit `audit/RESULTATS_ANYTIME.md` (part de chemins complets, ratio
+longueur/optimale, temps moyen, passes terminées) sans toucher à
+`audit/RESULTATS.md`. Sans `--limits`, le benchmark classique reste inchangé.
+
 ## Structure
 
 - `main.py` : point d'entrée, crée la fenêtre Tk et lance la boucle.
 - `config.py` : constantes de grille, états de case, palette, géométrie redimensionnable (`fit_cells`, conversions pixel/case).
 - `model.py` : grille et voisins, sans Tk.
-- `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps.
-- `algorithms.py` : BFS, Dijkstra, Greedy, A* et registre `RUNNERS`.
+- `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps (inchangé).
+- `anytime.py` : recherche initiale anytime (passes d'A* pondéré, échéance partagée, détail des passes).
+- `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut A*).
 - `simulation.py` : décisions pures du robot (chemins, obstacles, messages).
 - `scenario.py` : lecture et validation du format JSON de scénario.
 - `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, dessin, animation, replanification.
-- `benchmark.py` : mesures comparatives en ligne de commande.
+- `benchmark.py` : mesures comparatives en ligne de commande (`--limits` pour A* / Anytime).
 - `scenarios/` : trois scénarios de soutenance (`*.json`).
 - `tests/` : tests sans Tk et lanceur `tests/run_all.py`.
 - `audit/` : audit des constats, journal des lots, résultats du benchmark.
@@ -92,6 +105,20 @@ détour sans toucher les voisins du chemin. Un seul recalcul a lieu par tick,
 même si plusieurs cases changent. Mesure sur 100×100, 200 ticks, graine
 20261114 : 2 recalculs (1,93–2,19 ms) avant, 100 recalculs (47,54–52,64 ms)
 après, soit environ 0,5 ms par recalcul.
+
+## Recherche anytime
+
+`Anytime` enchaîne des passes d'A* pondéré `f = g + w*h` avec les poids
+décroissants `ANYTIME_WEIGHTS = (3.0, 2.0, 1.5, 1.0)` jusqu'à l'A* exact
+(`w = 1`). Une passe de poids `w` garantit une longueur au plus `w ×` la
+longueur optimale ; le détail renvoie la borne du chemin retenu et chaque
+passe (poids, longueur, nœuds, durée). Une seule échéance est partagée par
+toutes les passes : si une passe ultérieure est coupée, le meilleur chemin
+complet déjà obtenu est retourné avec `temps_dépassé = False`. Si la première
+passe est coupée avant tout chemin complet, le comportement reste celui d'A*
+(chemin partiel, `temps_dépassé = True`) pour que la relance F-034 continue de
+fonctionner. L'arrêt est immédiat si `w = 1` termine ou si la longueur égale
+la distance de Manhattan. Les nœuds explorés sont la somme des passes.
 
 ## Limite de temps
 

@@ -67,7 +67,7 @@ Les numéros de fonctions sont ceux du code actuel.
    limite n'a pas été atteinte.
 10. Aucun import Tk : le module est testable sur de grandes grilles en CLI.
 
-## `algorithms.py` — quatre méthodes comparables
+## `algorithms.py` — méthodes comparables
 
 1. Toutes les fonctions ont la même signature que `run_astar`, donc
    interchangeables dans l'interface et le benchmark.
@@ -80,13 +80,48 @@ Les numéros de fonctions sont ceux du code actuel.
 5. Les quatre implémentations partagent le contrôle de temps tous les 256
    nœuds.
 6. `RUNNERS` associe un nom affichable à une fonction ; `A*` délègue à
-   `run_astar`.
+   `run_astar` et `Anytime` à `run_anytime`.
 7. `runner_for(name)` lève `ValueError` pour un nom inconnu au lieu de
    retourner silencieusement un algorithme.
 8. A* reste l'algorithme par défaut (`DEFAULT_ALGORITHM`).
 9. Sur coût unitaire, BFS, Dijkstra et A* doivent trouver la même longueur ;
    Greedy peut être plus long.
 10. Le registre évite de dupliquer le choix d'algorithme dans l'interface.
+
+## `anytime.py` — recherche initiale anytime
+
+1. Module sans import Tk ; l'horloge est injectable (`clock`) pour tester
+   l'échéance avec une horloge factice.
+2. `run_anytime` a la même signature de retour que `run_astar` :
+   `(chemin, durée_ms, nœuds_explorés, temps_dépassé)`.
+3. `run_anytime_detailed` ajoute `AnytimeDetails(weight, passes)` : borne de
+   sous-optimalité du chemin retourné et liste des
+   `Pass(weight, length, nodes, duration_ms)`.
+4. Chaque passe est un A* pondéré : `f = g + w*h`, heuristique de Manhattan,
+   closed set, tas `(f, -g, case)` comme A*.
+5. Poids décroissants `ANYTIME_WEIGHTS = (3.0, 2.0, 1.5, 1.0)` : la première
+   passe rapide donne vite un chemin complet, les suivantes raffinent jusqu'à
+   l'A* exact (`w = 1`).
+6. Borne : une passe de poids `w` renvoie une longueur `<= w ×` longueur
+   optimale (heuristique admissible, `w >= 1`). Le chemin retourné est borné
+   par le `weight` de sa passe, ou `1.0` s'il est prouvé optimal.
+7. Une seule échéance est calculée une fois au début depuis `clock` et
+   partagée par toutes les passes : le budget total reste `time_limit_ms`,
+   pas `time_limit_ms × nombre de passes`. L'horloge est lue tous les
+   `TIMEOUT_CHECK_EVERY = 256` nœuds, comme `run_astar`, ce qui amortit le
+   coût de `perf_counter`.
+8. Meilleur chemin complet conservé : si une passe ultérieure est coupée par
+   l'échéance, on abandonne cette passe et on retourne le meilleur chemin
+   complet avec `temps_dépassé = False`. Si la première passe est coupée avant
+   tout chemin complet, on retourne un chemin partiel valide avec
+   `temps_dépassé = True`, comme `run_astar`, pour que la relance F-034
+   continue de fonctionner.
+9. Arrêt anticipé dès qu'un chemin est prouvé optimal : passe `w = 1`
+   terminée, ou longueur égale à la distance de Manhattan départ-arrivée.
+   Passe qui épuise le tas sans chemin : `(None, durée, nœuds, False)`.
+10. Les nœuds explorés sont la somme sur toutes les passes ; départ = arrivée
+    donne le même résultat que `run_astar` ; `explored_out` optionnel reçoit
+    les nœuds développés de toutes les passes (coloriage).
 
 ## `simulation.py` — décisions pures du robot
 
@@ -161,7 +196,8 @@ Les numéros de fonctions sont ceux du code actuel.
 
 1. CLI sans Tk, lançable par `python3 benchmark.py`.
 2. `argparse` expose `--sizes`, `--densities`, `--grids`, `--seed`,
-   `--time-limit`, `--csv` et `--md`.
+   `--time-limit-ms`, `--max-attempts`, `--csv`, `--md`, et depuis le
+   LOT 15 `--limits` (budgets en ms) et `--anytime-md`.
 3. Les valeurs par défaut sont 100×100, 200×200, 500×500 ; densités 10, 20,
    30 % ; 20 grilles utilisables par cas ; graine `20261115`.
 4. `make_grid` dégage un carré 3×3 autour du départ et de l'arrivée.
@@ -174,6 +210,10 @@ Les numéros de fonctions sont ceux du code actuel.
    Python, graine, moyennes et écarts-types.
 10. Le benchmark utilise une limite haute (10 000 ms) pour mesurer, alors que
     l'interface garde 100 ms par défaut.
+11. `--limits 1,2,5,20,100` compare A* et Anytime aux mêmes budgets sur
+    100×100 et 200×200 (20 grilles, densités 10/20/30 %, graine 20261115) et
+    écrit `audit/RESULTATS_ANYTIME.md` sans modifier `audit/RESULTATS.md`.
+    Sans `--limits`, le benchmark classique reste inchangé.
 
 ## Les 5 décisions à justifier
 
@@ -309,6 +349,42 @@ s'arrête. L'indicateur « temps dépassé » décrit le dernier essai.
 8. Pourquoi BFS marque-t-il les cases à l'insertion et pas au dépilement ?
 9. Comment ajouter un cinquième algorithme sans toucher à l'interface ?
 10. Comment les tests vérifient-ils l'égalité des longueurs ?
+
+### `anytime.py`
+
+1. Pourquoi une échéance unique partagée et pas une échéance par passe ?
+   Parce que le temps total de la recherche doit rester borné par
+   `time_limit_ms`, et non multiplié par le nombre de passes.
+2. Pourquoi des poids décroissants plutôt que croissants ?
+   La passe la plus agressive (`w = 3`) donne vite un chemin complet ; les
+   passes suivantes raffinent si le budget le permet, jusqu'à l'optimal.
+3. Que garantit le poids `w` d'une passe ?
+   Une longueur `<= w ×` longueur optimale, car Manhattan est admissible et
+   le coût des pas vaut 1.
+4. Pourquoi la borne retournée vaut parfois `1.0` alors que la passe était
+   `w = 3` ? Si la longueur égale Manhattan, ou si `w = 1` termine, le chemin
+   est prouvé optimal ; la borne est alors 1.
+5. Que se passe-t-il si la première passe est coupée avant l'arrivée ?
+   Chemin partiel vers le nœud exploré le plus proche, `temps_dépassé = True`,
+   comme `run_astar`, pour déclencher la relance F-034.
+6. Et si une passe ultérieure est coupée ?
+   On abandonne cette passe et on rend le meilleur chemin complet déjà trouvé
+   avec `temps_dépassé = False` : un chemin existe, pas besoin de relance.
+7. Pourquoi injecter `clock` ?
+   Pour les tests : une horloge factice qui avance de 1 ms par lecture force
+   l'échéance pendant la deuxième passe de façon déterministe.
+8. Pourquoi le tas `(f, -g, case)` et le closed set ?
+   Même ordre que l'A* de référence (F-030) ; à `f` égal, le plus grand `g`
+   approche de l'arrivée, et le closed set évite de développer deux fois une
+   case dans une passe.
+9. Que contient `AnytimeDetails` ?
+   `weight` (borne du chemin retourné) et `passes` (poids, longueur, nœuds,
+   durée ; `length = None` si passe interrompue ou sans chemin), pour le
+   benchmark et l'explication orale.
+10. Comment l'interface et les scénarios l'acceptent-ils sans modification ?
+    `ALGORITHMS` et `RUNNERS` contiennent `"Anytime"` ; le menu utilise
+    `list(ALGORITHMS)` et `scenario.py` valide contre `ALGORITHMS`. A* reste le
+    défaut.
 
 ### `simulation.py`
 
