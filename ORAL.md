@@ -153,8 +153,11 @@ Les numéros de fonctions sont ceux du code actuel.
     répare qu'un chemin complet contenant une case bloquée : ancrage sur la
     dernière case libre avant le premier blocage (ou le robot), BFS
     multi-cibles 4 directions limité à 400 nœuds vers les cases libres après
-    le dernier blocage, minimisation préfixe + détour + suffixe. Retourne
-    `(chemin ou None, expansions)` ; aucun état global.
+    le dernier blocage, minimisation préfixe + détour + suffixe. Le préfixe
+    déjà parcouru et la case du robot sont interdits (sauf l'ancre), et le
+    BFS s'arrête dès qu'aucun recollement ne peut plus être meilleur ou
+    acceptable (LOT 16 bis). Retourne `(chemin ou None, expansions)` ; aucun
+    état global.
 12. Garantie et marge : un obstacle retire des cases libres, donc l'ancien
     chemin optimal est une borne basse du nouvel optimal ; accepter à
     `(1 + 0.10) ×` l'ancien borne le chemin réparé à `1,10 ×` optimal, et à
@@ -246,10 +249,12 @@ Les numéros de fonctions sont ceux du code actuel.
 4. Écrit `audit/RESULTATS_REPARATION.md` (machine, Python, date, graine,
    grilles exclues) sans toucher à `audit/RESULTATS.md` ni
    `audit/RESULTATS_ANYTIME.md`.
-5. Résultats typiques : à faible densité et petit obstacle, 20/20 cas
-   réparés localement en 400 expansions contre environ 600–2000 pour A* global,
+5. Résultats typiques : à faible densité et petit obstacle, la majorité des
+   cas est réparée localement avec une moyenne d'expansions sous 400 (colonne
+   ratio après/400, `-` sans cas local) contre environ 600–2000 pour A* global,
    avec un ratio maximal sous 1,10 ; en forte densité et gros obstacle, une
-   partie retombe en global, ce qui borne la longueur.
+   partie retombe en global, notamment quand le détour exigerait de revenir
+   dans le préfixe, ce qui borne la longueur.
 
 ## Décisions à justifier
 
@@ -338,6 +343,24 @@ marge de 10 % laisse passer les détours courts (un obstacle d'une case coûte
 souvent +2 pas) tout en refusant les grands contours où A* global est plus
 sûr. Les obstacles qui disparaissent restent traités par recalcul global
 (F-033), car la réparation ne concerne que les apparitions sur le chemin.
+
+### 8. Arrêt anticipé et interdiction du préfixe (LOT 16 bis)
+
+L'arrêt anticipé ne change pas le résultat : le BFS développe les cases par
+distance croissante depuis l'ancre. Pour une case à distance `steps`, tout
+recollement futur a un coût total au moins égal à `first_blocked + steps`
+(le suffixe est positif ou nul). Dès que cette borne atteint `best_total`,
+aucun recollement strictement meilleur n'est possible ; dès qu'elle dépasse
+`(1 + margin) × len(cells)`, aucun recollement ne peut être accepté. On peut
+donc s'arrêter sans perdre le meilleur candidat, et le résultat est identique
+à un BFS complet (seul le nombre d'expansions baisse).
+
+On interdit aussi au BFS de repasser par les cases du préfixe
+`cells[:first_blocked]` ou par `robot_pos` (sauf l'ancre) : sinon le chemin
+réparé peut contenir une case déjà parcourue et faire un demi-tour, ce qui
+n'est pas un chemin propre. Si le seul détour court exige ce retour en
+arrière, `repair_path` renvoie `None` et `refreshed_path` retombe sur la
+recherche globale, qui donne un chemin valide et optimal.
 
 ## Questions probables, module par module
 
@@ -459,6 +482,21 @@ sûr. Les obstacles qui disparaissent restent traités par recalcul global
     accepter jusqu'à 1,10 × l'ancien garantit 1,10 × le nouvel optimal
     (1,10 × w × si l'ancien venait de l'anytime). La marge laisse passer les
     petits détours et rejette les grands.
+14. Pourquoi l'arrêt anticipé du BFS ne change-t-il pas le résultat
+    (LOT 16 bis) ?
+    Les nœuds sont développés par distance croissante ; pour une case à
+    distance `steps`, tout recollement coûte au moins
+    `first_blocked + steps`. Quand cette borne atteint le meilleur total,
+    aucun recollement strictement meilleur n'existe ; quand elle dépasse
+    `(1 + margin) × len(cells)`, aucun recollement ne peut être accepté.
+    S'arrêter ne perd donc aucun candidat utile, seul le compteur
+    d'expansions baisse (16 expansions sur un petit détour).
+15. Pourquoi interdire le retour dans le préfixe et sur `robot_pos` ?
+    Sinon le détour peut repasser par une case déjà parcourue avant
+    l'obstacle ou par la case du robot, produire un chemin avec cases
+    répétées ou faire un demi-tour. Le BFS interdit ces cases sauf l'ancre ;
+    si revenir en arrière est le seul détour court, `repair_path` renvoie
+    `None` et la recherche globale prend le relais.
 
 ### `ui.py`
 
