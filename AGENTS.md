@@ -13,6 +13,11 @@ Langage : Python. Code découpé en modules (voir Structure). Équipe de 3. Remi
 # Précisions de l'encadrant
 Grande grille (viser 100x100 minimum), 8 directions au choix, obstacles aléatoires, limite de temps non chiffrée (paramétrable, défaut 100 ms).
 
+# Décisions
+- Stratégie hybride B+A : B = recherche initiale anytime (A* pondéré avec poids décroissants jusqu'à A* exact), A = replanification par réparation locale avec repli sur A* global (lot 16).
+- L'A* actuel (`pathfinding.run_astar`) reste intact : référence de comparaison et algorithme par défaut tant que les mesures ne montrent pas mieux.
+- `docs/STRATEGIE.md` expliquera la stratégie au lot 17.
+
 # Structure
 - `main.py` : point d'entrée (`python3 main.py`) ; crée `tk.Tk`, l'application, lance `mainloop`.
 - `benchmark.py` : benchmark CLI sans Tk (tailles, densités, graine, 20 grilles par cas) ; exporte un CSV ignoré par git et `audit/RESULTATS.md`.
