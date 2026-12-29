@@ -30,6 +30,7 @@ from simulation import (
     random_obstacle_changes,
     random_obstacle_field,
     repair_path,
+    repair_status_message,
     refreshed_path,
 )
 
@@ -625,6 +626,31 @@ def test_refreshed_path_repair_false_comportement_actuel():
     assert stats["length"] == len(repaired)
     assert_valid_path(grid, robot, end, repaired)
     assert len(calls) == 1
+
+
+def test_repair_status_message_par_methode():
+    assert repair_status_message(
+        {"method": "local", "expansions": 17}
+    ) == "Chemin réparé localement (17 nœuds)"
+    assert repair_status_message(
+        {"method": "global", "expansions": 0}
+    ) == "Recalcul global (0 nœuds)"
+    assert repair_status_message(
+        {"method": "global", "expansions": 400, "explored": 572}
+    ) == "Recalcul global (572 nœuds)"
+    assert repair_status_message({"method": "aucune"}) == ""
+
+
+def test_repair_status_message_dict_vide_ou_incomplet():
+    assert repair_status_message({}) == ""
+    assert repair_status_message({"method": "local"}) == (
+        "Chemin réparé localement (0 nœuds)"
+    )
+    assert repair_status_message({"method": "global"}) == (
+        "Recalcul global (0 nœuds)"
+    )
+    assert repair_status_message({"expansions": 12}) == ""
+    assert repair_status_message(None) == ""
 
 
 def test_robustesse_200_ticks_reparation():

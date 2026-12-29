@@ -316,6 +316,26 @@ def limit_status(time_limit_ms, used_limit, path, timed_out):
     return ""
 
 
+def repair_status_message(stats):
+    """Message d'état lisible de la dernière replanification (LOT 17).
+
+  « Chemin réparé localement (N nœuds) » pour une réparation locale,
+  « Recalcul global (N nœuds) » pour un repli global, chaîne vide sinon.
+  Pour un recalcul global, N est le nombre de nœuds explorés s'il est fourni,
+  sinon les expansions enregistrées dans `stats`.
+    """
+    if not isinstance(stats, dict):
+        return ""
+    method = stats.get("method")
+    if method == "local":
+        nodes = stats.get("expansions", 0)
+        return f"Chemin réparé localement ({nodes} nœuds)"
+    if method == "global":
+        nodes = stats.get("explored", stats.get("expansions", 0))
+        return f"Recalcul global ({nodes} nœuds)"
+    return ""
+
+
 def repair_path(
         grid,
         robot_pos,
@@ -503,6 +523,7 @@ def refreshed_path(
         stats.update(
                 method="global",
                 expansions=repair_expansions,
+                explored=explored,
                 length=len(fresh) if fresh else 0,
         )
     if fresh:
