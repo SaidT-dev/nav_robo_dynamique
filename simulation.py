@@ -332,7 +332,10 @@ def repair_path(
   suivante) ; `k` est l'indice de la dernière case bloquée. Un BFS à coût
   unitaire, 4 directions et multi-cibles cherche depuis `a` les cases libres
   du chemin situées après `k`, dans la limite de `max_expansions` nœuds
-  développés. On retient la cible qui minimise préfixe + détour + suffixe.
+  développés. Le préfixe déjà parcouru et la case du robot sont interdits
+  (sauf l'ancre) ; l'arrêt anticipe les distances qui ne peuvent plus
+  améliorer ni accepter le détour. On retient la cible qui minimise préfixe +
+  détour + suffixe.
   Le chemin n'est accepté que si sa longueur reste <= (1 + margin) x
   l'ancienne longueur.
 
@@ -365,6 +368,9 @@ def repair_path(
         return None, 0
 
     rows, cols = len(grid), len(grid[0])
+    forbidden = set(cells[:first_blocked])
+    forbidden.add(tuple(robot_pos))
+    forbidden.discard(anchor)
     parent = {anchor: None}
     distance = {anchor: 0}
     queue = deque([anchor])
@@ -397,7 +403,11 @@ def repair_path(
             if not (0 <= nr < rows and 0 <= nc < cols):
                 continue
             neighbor = (nr, nc)
-            if neighbor in parent or not is_free(grid, neighbor):
+            if (
+                neighbor in parent
+                or neighbor in forbidden
+                or not is_free(grid, neighbor)
+            ):
                 continue
             parent[neighbor] = current
             distance[neighbor] = steps + 1
@@ -405,7 +415,7 @@ def repair_path(
 
     if best_cell is None:
         return None, expansions
-    if best_total > (1 + margin) * len(cells) + 1e-9:
+    if best_total > limit_total:
         return None, expansions
 
     detour = []

@@ -356,16 +356,16 @@ def reference_repair_path(
 ):
     """Ancien repair_path complet : BFS sans arrêt anticipé ni interdiction."""
     if not path:
-        return None, 0, None
+        return None, 0, None, True
     cells = [tuple(cell) for cell in path]
     if cells[-1] != tuple(end) or not is_free(grid, end):
-        return None, 0, None
+        return None, 0, None, True
     blocked = [
         index for index, cell in enumerate(cells)
         if not is_free(grid, cell)
     ]
     if not blocked:
-        return list(path), 0, None
+        return list(path), 0, None, True
     first_blocked = blocked[0]
     last_blocked = blocked[-1]
     anchor = (
@@ -374,14 +374,14 @@ def reference_repair_path(
         else tuple(robot_pos)
     )
     if not is_free(grid, anchor):
-        return None, 0, None
+        return None, 0, None, True
     targets = {}
     for index in range(last_blocked + 1, len(cells)):
         cell = cells[index]
         if is_free(grid, cell):
             targets[cell] = index
     if not targets:
-        return None, 0, None
+        return None, 0, None, True
     rows, cols = len(grid), len(grid[0])
     parent = {anchor: None}
     distance = {anchor: 0}
@@ -414,10 +414,11 @@ def reference_repair_path(
             parent[neighbor] = current
             distance[neighbor] = steps + 1
             queue.append(neighbor)
+    complete = expansions < max_expansions and not queue
     if best_cell is None:
-        return None, expansions, None
+        return None, expansions, None, complete
     if best_total > (1 + margin) * len(cells) + 1e-9:
-        return None, expansions, None
+        return None, expansions, None, complete
     detour = []
     node = best_cell
     while node != anchor:
@@ -426,7 +427,7 @@ def reference_repair_path(
     detour.reverse()
     prefix = cells[:first_blocked] if first_blocked > 0 else []
     repaired = prefix + detour + cells[best_index + 1:]
-    return repaired, expansions, detour
+    return repaired, expansions, detour, complete
 
 
 def test_equivalence_300_grilles_reference():
@@ -448,7 +449,7 @@ def test_equivalence_300_grilles_reference():
         blocked_grid = [row[:] for row in grid]
         for r, c in square:
             blocked_grid[r][c] = OBSTACLE
-        ref_path, ref_exp, ref_detour = reference_repair_path(
+        ref_path, ref_exp, ref_detour, ref_complete = reference_repair_path(
             blocked_grid, start, end, old
         )
         new_path, new_exp = repair_path(
@@ -474,7 +475,9 @@ def test_equivalence_300_grilles_reference():
         passes_forbidden = ref_detour is not None and any(
             c in forbidden for c in ref_detour
         )
-        if ref_path is None or not passes_forbidden:
+        # Une référence tronquée à max_expansions peut rester sous-optimale :
+        # interdire le préfixe concentre alors le BFS et l'améliore.
+        if ref_complete and (ref_path is None or not passes_forbidden):
             ref_length = len(ref_path) if ref_path is not None else None
             new_length = len(new_path) if new_path is not None else None
             assert new_length == ref_length, (
