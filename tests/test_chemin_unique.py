@@ -84,6 +84,8 @@ class StubUI:
     self.lbl_distance = FakeLabel()
     self.lbl_latency = FakeLabel()
     self.lbl_algorithm = FakeLabel()
+    self.lbl_method = FakeLabel()
+    self.repair_stats = {}
 
   def update_cell(self, _r, _c):
     pass

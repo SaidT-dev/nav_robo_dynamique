@@ -63,6 +63,8 @@ def make_ui(animation_id=None, random_on=True, random_tick_id="tick"):
   ui.is_moving = True
   ui.random_tick_id = random_tick_id
   ui.random_enabled = FakeVar(random_on)
+  ui.repair_enabled = FakeVar(False)
+  ui.repair_stats = {"method": "local"}
   ui.root = SimpleNamespace(after_cancel=lambda ident: None)
   ui.speed_slider = FakeSlider()
   ui.speed_slider.value = 487
@@ -118,6 +120,13 @@ def test_f022_obstacles_aleatoires_desactives():
   ModernPathfindingUI.reset_grid(ui)
   assert ui.random_enabled.get() is False
   assert ui.random_tick_id is None
+
+
+def test_f022_reparation_locale_recochee():
+  ui = make_ui()
+  ModernPathfindingUI.reset_grid(ui)
+  assert ui.repair_enabled.get() is True
+  assert ui.repair_stats == {}
 
 
 def test_f022_messages_et_indicateur_effaces():
