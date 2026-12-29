@@ -5,6 +5,8 @@ Le module ne modifie jamais la grille : il répond à des questions sur son
 """
 
 import math
+import time
+from collections import deque
 
 from config import (
     EMPTY,
@@ -12,6 +14,8 @@ from config import (
     MIN_RETRY_LIMIT_MS,
     OBSTACLE,
     PATH,
+    REPAIR_MARGIN,
+    REPAIR_MAX_EXPANSIONS,
     TIME_LIMIT_MS,
     cell_center,
 )
@@ -312,6 +316,104 @@ def limit_status(time_limit_ms, used_limit, path, timed_out):
     return ""
 
 
+def repair_path(
+        grid,
+        robot_pos,
+        end,
+        path,
+        margin=REPAIR_MARGIN,
+        max_expansions=REPAIR_MAX_EXPANSIONS,
+):
+    """Détour local vers le reste du chemin après un obstacle (LOT 16).
+
+  Ne répare qu'un chemin complet vers `end` contenant au moins une case
+  bloquée. Le point d'ancrage `a` est la dernière case libre avant la
+  première case bloquée (ou `robot_pos` si la première case bloquée est la
+  suivante) ; `k` est l'indice de la dernière case bloquée. Un BFS à coût
+  unitaire, 4 directions et multi-cibles cherche depuis `a` les cases libres
+  du chemin situées après `k`, dans la limite de `max_expansions` nœuds
+  développés. On retient la cible qui minimise préfixe + détour + suffixe.
+  Le chemin n'est accepté que si sa longueur reste <= (1 + margin) x
+  l'ancienne longueur.
+
+  Retourne (chemin réparé ou None, nombre d'expansions). Un chemin complet
+  déjà praticable est renvoyé tel quel avec 0 expansion.
+    """
+    if not path:
+        return None, 0
+    cells = [tuple(cell) for cell in path]
+    if cells[-1] != tuple(end) or not is_free(grid, end):
+        return None, 0
+
+    blocked = [index for index, cell in enumerate(cells)
+               if not is_free(grid, cell)]
+    if not blocked:
+        return list(path), 0
+
+    first_blocked = blocked[0]
+    last_blocked = blocked[-1]
+    anchor = cells[first_blocked - 1] if first_blocked > 0 else tuple(robot_pos)
+    if not is_free(grid, anchor):
+        return None, 0
+
+    targets = {}
+    for index in range(last_blocked + 1, len(cells)):
+        cell = cells[index]
+        if is_free(grid, cell):
+            targets[cell] = index
+    if not targets:
+        return None, 0
+
+    rows, cols = len(grid), len(grid[0])
+    parent = {anchor: None}
+    distance = {anchor: 0}
+    queue = deque([anchor])
+    expansions = 0
+    best_cell = None
+    best_index = None
+    best_total = None
+
+    while queue and expansions < max_expansions:
+        current = queue.popleft()
+        expansions += 1
+        steps = distance[current]
+        index = targets.get(current)
+        if index is not None:
+            total = first_blocked + steps + (len(cells) - 1 - index)
+            if best_total is None or total < best_total:
+                best_total = total
+                best_cell = current
+                best_index = index
+        if expansions >= max_expansions:
+            break
+        r, c = current
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = r + dr, c + dc
+            if not (0 <= nr < rows and 0 <= nc < cols):
+                continue
+            neighbor = (nr, nc)
+            if neighbor in parent or not is_free(grid, neighbor):
+                continue
+            parent[neighbor] = current
+            distance[neighbor] = steps + 1
+            queue.append(neighbor)
+
+    if best_cell is None:
+        return None, expansions
+    if best_total > (1 + margin) * len(cells) + 1e-9:
+        return None, expansions
+
+    detour = []
+    node = best_cell
+    while node != anchor:
+        detour.append(node)
+        node = parent[node]
+    detour.reverse()
+    prefix = cells[:first_blocked] if first_blocked > 0 else []
+    repaired = prefix + detour + cells[best_index + 1:]
+    return repaired, expansions
+
+
 def refreshed_path(
         grid,
         robot_pos,
@@ -319,27 +421,75 @@ def refreshed_path(
         path,
         time_limit_ms=TIME_LIMIT_MS,
         search=run_astar,
+        repair=True,
+        stats=None,
 ):
     """Chemin utilisable maintenant, et faut-il le remettre à jour ?
 
   Si `path` est encore praticable, il est renvoyé tel quel (replanned=False).
-  Sinon `search` recalcule depuis `robot_pos` ; en cas d'échec le chemin
-  périmé est invalidé et la liste vide est renvoyée (replanned=True).
-  `search` a la signature de `run_astar` (F-015 : A*, BFS, Dijkstra, Greedy)
-  et la relance de F-034 s'applique à chaque calcul.
+  Sinon, avec `repair=True`, une réparation locale est tentée avant le repli
+  sur `search` (LOT 16) ; en cas d'échec le chemin périmé est invalidé et la
+  liste vide est renvoyée (replanned=True). `search` a la signature de
+  `run_astar` (F-015 : A*, BFS, Dijkstra, Greedy) et la relance de F-034
+  s'applique à chaque calcul global. `stats` optionnel reçoit la méthode
+  ("local", "global" ou "aucune"), les expansions de la réparation et la
+  longueur finale.
 
   Retourne (chemin, durée_ms, nœuds_explorés, temps_dépassé, replanned,
   dernière limite utilisée). Départ = arrivée : retour immédiat, sans
   recherche (F-014).
     """
+    if stats is not None:
+        stats.clear()
+        stats.update(
+                method="aucune",
+                expansions=0,
+                length=len(path) if path else 0,
+        )
     if at_destination(robot_pos, end):
+        if stats is not None:
+            stats["length"] = 0
         return [], 0.0, 0, False, False, time_limit_ms
     if path and path_is_clear(grid, path):
         return list(path), 0.0, 0, False, False, time_limit_ms
 
+    repair_expansions = 0
+    if repair:
+        started = time.perf_counter()
+        repaired, repair_expansions = repair_path(
+                grid,
+                robot_pos,
+                end,
+                path,
+                REPAIR_MARGIN,
+                REPAIR_MAX_EXPANSIONS,
+        )
+        elapsed_repair = (time.perf_counter() - started) * 1000
+        if repaired is not None:
+            if stats is not None:
+                stats.update(
+                        method="local",
+                        expansions=repair_expansions,
+                        length=len(repaired),
+                )
+            return (
+                    list(repaired),
+                    elapsed_repair,
+                    repair_expansions,
+                    False,
+                    True,
+                    time_limit_ms,
+            )
+
     fresh, elapsed, explored, timed_out, used_limit = search_with_retry(
             grid, robot_pos, end, time_limit_ms, search
     )
+    if stats is not None:
+        stats.update(
+                method="global",
+                expansions=repair_expansions,
+                length=len(fresh) if fresh else 0,
+        )
     if fresh:
         return list(fresh), elapsed, explored, timed_out, True, used_limit
     return [], elapsed, explored, timed_out, True, used_limit

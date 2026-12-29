@@ -12,6 +12,12 @@ TIME_LIMIT_MS = 100
 # passe est w x longueur optimale.
 ANYTIME_WEIGHTS = (3.0, 2.0, 1.5, 1.0)
 
+# Réparation locale (LOT 16) : un détour est accepté si sa longueur reste
+# dans (1 + REPAIR_MARGIN) x l'ancien chemin ; recherche locale bornée à
+# REPAIR_MAX_EXPANSIONS nœuds avant repli sur la recherche globale.
+REPAIR_MARGIN = 0.10
+REPAIR_MAX_EXPANSIONS = 400
+
 # Relance après un timeout sans aucun chemin (F-034) : la limite double à
 # chaque essai, avec un plancher de 10 ms (0 ms doublerait à l'infini) et un
 # plafond de 2000 ms (au-delà, on arrête et on prévient l'utilisateur).
