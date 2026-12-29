@@ -10,7 +10,7 @@ d'une manipulation improvisée. Tous les scénarios sont dans `scenarios/`.
 3. Lancer `python3 main.py` et vérifier que la fenêtre tient sur l'écran.
 4. Garder ouverts : ce fichier, `audit/RESULTATS.md`, un terminal.
 5. Fermer les autres applications pour éviter les ralentissements.
-6. Vérifier que les trois fichiers de `scenarios/` sont présents.
+6. Vérifier que les quatre fichiers de `scenarios/` sont présents.
 
 ## Minutage
 

@@ -37,7 +37,7 @@ python3 tests/run_all.py
 
 Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
 script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 132 tests.
+d'échec. Le total attendu est d'au moins 142 tests.
 
 ## Fenêtre
 
@@ -82,6 +82,19 @@ replis globaux, expansions locales contre A* global, temps moyen, ratio de
 longueur à l'optimal en moyenne et au maximum) sans toucher aux autres
 fichiers de résultats.
 
+Pour comparer la stratégie hybride B+A en simulation complète (100×100,
+densités 10 et 20 %, 20 grilles par cas, obstacles carrés de taille 2, 2 cases
+par tick, 800 pas maximum, budgets 2 et 100 ms, configurations A* sans
+réparation, A* avec réparation locale, Anytime avec réparation locale) :
+
+```fish
+python3 benchmark_strategie.py
+```
+
+Écrit `audit/RESULTATS_STRATEGIE.md` (arrivées, pas, replanifications, part
+réparée localement, temps de calcul cumulé, arrêts sans chemin ou temps
+insuffisant, ratio longueur parcourue / optimale initiale).
+
 ## Structure
 
 - `main.py` : point d'entrée, crée la fenêtre Tk et lance la boucle.
@@ -90,25 +103,29 @@ fichiers de résultats.
 - `pathfinding.py` : heuristique de Manhattan et A* borné dans le temps (inchangé).
 - `anytime.py` : recherche initiale anytime (passes d'A* pondéré, échéance partagée, détail des passes).
 - `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut Anytime, A* référence).
-- `simulation.py` : décisions pures du robot (chemins, obstacles, messages, `repair_path` de réparation locale).
+- `simulation.py` : décisions pures du robot (chemins, obstacles, messages, `repair_path` de réparation locale, `repair_status_message`).
+- `strategy.py` : boucle de simulation complète sans Tk (`simulate_loop`), partagée par le test de robustesse et `benchmark_strategie.py`.
 - `scenario.py` : lecture et validation du format JSON de scénario.
-- `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, dessin, animation, replanification.
+- `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, case « Réparation locale » cochée par défaut, métrique « Méthode » (réparation locale / recalcul global / `-`), dessin, animation, replanification.
 - `benchmark.py` : mesures comparatives en ligne de commande (`--limits` pour A* / Anytime).
 - `benchmark_replan.py` : mesures de la réparation locale et du repli A* global.
-- `scenarios/` : trois scénarios de soutenance (`*.json`).
+- `benchmark_strategie.py` : simulation complète de la stratégie B+A (trois configurations A*/Anytime avec ou sans réparation).
+- `scenarios/` : quatre scénarios de soutenance (`*.json`), dont `n4_hybride.json` pour la stratégie B+A.
+- `docs/STRATEGIE.md` : explication de la stratégie hybride B+A, résultats mesurés, limites, questions d'oral.
 - `tests/` : tests sans Tk et lanceur `tests/run_all.py`.
-- `audit/` : audit des constats, journal des lots, résultats du benchmark.
+- `audit/` : audit des constats, journal des lots, résultats des benchmarks (`RESULTATS*.md`).
 - `DEMO.md` : déroulé de démonstration de 10 minutes.
 - `ORAL.md` : explications, questions probables, décisions à justifier.
 
 ## Scénarios
 
-Boutons « Charger… » et « Sauvegarder… » dans le panneau de droite. Trois
+Boutons « Charger… » et « Sauvegarder… » dans le panneau de droite. Quatre
 fichiers prêts :
 
 - `scenarios/n1_mur_fixe.json` : N1, mur fixe.
 - `scenarios/n2_aleatoire_graine.json` : N2, obstacles aléatoires reproductibles (graine).
 - `scenarios/n3_dense_limite_courte.json` : N3, grille dense et limite de calcul courte.
+- `scenarios/n4_hybride.json` : N4, stratégie B+A (100×100, 15,25 % d'obstacles initiaux, graine 20261203, aléatoire actif, Anytime, limite 1 ms).
 
 Les dimensions du scénario doivent correspondre à la grille affichée (100×100).
 
@@ -144,6 +161,14 @@ chemin venait de l'anytime avec une borne `w`, la garantie devient
 `1,10 × w ×` optimal. La marge de 10 % accepte les petits détours locaux
 (quelques pas de plus) tout en rejetant les détours beaucoup plus longs, que
 le repli A* résout de façon optimale.
+
+Dans l'interface, la case « Réparation locale » est cochée par défaut (et
+remise à coché par « Réinitialiser tout ») ; elle est transmise à tous les
+appels à `refreshed_path`. La métrique « Méthode » affiche « réparation
+locale », « recalcul global » ou « - », et le message d'état reprend
+`repair_status_message` (nombre de nœuds) sans popup. Voir
+`docs/STRATEGIE.md` pour l'explication complète et `audit/RESULTATS_STRATEGIE.md`
+pour les mesures de la simulation complète.
 
 ## Recherche anytime
 
