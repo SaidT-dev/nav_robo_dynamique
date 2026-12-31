@@ -7,6 +7,7 @@
 \usepackage[a4paper,margin=1.8cm,top=1.5cm,bottom=1.7cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{float}
 \usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
@@ -143,9 +144,8 @@ Mesures sans interface, graine 20261115, 20 grilles aléatoires par cas (grilles
 départ et arrivée aux coins opposés ; machine : Intel i7-12700H, Python 3.14. Les moyennes sont
 données ; les écarts-types figurent dans les fichiers \code{audit/RESULTATS*.md}.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
-\begin{minipage}[t]{0.47\linewidth}\centering
 \caption{Comparaison des méthodes (20\,\% d'obstacles).}
 \begin{tabular}{llrrr}
 \toprule
@@ -162,8 +162,16 @@ $500^2$ & BFS      & 412.1 & 998.1 & 199\,600 \\
         & A*       & 104.6 & 998.1 & 22\,140 \\
 \bottomrule
 \end{tabular}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.5\linewidth}\centering
+\end{table}
+
+\textbf{Méthodes classiques (tableau 1).} BFS, Dijkstra et A* trouvent toujours la même longueur
+optimale ; A* développe 8 à 9 fois moins de cases que BFS ; il est 4 fois plus rapide que BFS et 7 à 8 fois plus rapide que Dijkstra. Dijkstra
+équivaut à BFS (coûts unitaires) mais paie la file de priorité. Greedy est le plus rapide mais
+produit des chemins 17 à 19\,\% plus longs : il n'est pas optimal.
+
+
+\begin{table}[H]
+\centering\small
 \caption{A* exact contre Anytime à budget serré (part de chemins complets, ratio longueur/optimale).}
 \begin{tabular}{lrlrr}
 \toprule
@@ -179,13 +187,7 @@ $100^2$, 20\,\% & 100\,ms & A*      & 100\,\% & 1.000 \\
                 &         & Anytime & 100\,\% & 1.000 \\
 \bottomrule
 \end{tabular}
-\end{minipage}
 \end{table}
-
-\textbf{Méthodes classiques (tableau 1).} BFS, Dijkstra et A* trouvent toujours la même longueur
-optimale ; A* développe 8 à 9 fois moins de cases que BFS ; il est 4 fois plus rapide que BFS et 7 à 8 fois plus rapide que Dijkstra. Dijkstra
-équivaut à BFS (coûts unitaires) mais paie la file de priorité. Greedy est le plus rapide mais
-produit des chemins 17 à 19\,\% plus longs : il n'est pas optimal.
 
 \textbf{Anytime (tableau 2).} Sous un budget de 1 à 5\,ms, A* exact échoue souvent à finir (0 à
 35\,\% de chemins complets sur les cas du tableau), alors qu'Anytime renvoie un chemin complet dans
@@ -199,7 +201,7 @@ Elle divise le temps de replanification jusqu'à 2,8 fois sur $100\times100$ (ex
 jusqu'à 11 sur $200\times200$ (0.65 contre 7.48\,ms), pour un chemin au plus 9,1\,\% plus long que le
 nouvel optimal (0,3 à 2,8\,\% en moyenne), conformément à la garantie.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \caption{Simulation complète sur $100\times100$ (20 grilles, obstacles $2\times2$, 2 changements par tick,
 budget 2\,ms) : arrivées, part des réparations locales, temps de calcul cumulé, longueur parcourue / optimale initiale.}
