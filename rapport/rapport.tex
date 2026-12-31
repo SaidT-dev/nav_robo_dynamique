@@ -7,6 +7,7 @@
 \usepackage[a4paper,margin=1.8cm,top=1.5cm,bottom=1.7cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 \usepackage{enumitem}
@@ -24,12 +25,42 @@
 
 \begin{document}
 
-\begin{center}
-  {\Large\bfseries Navigation intelligente d'un robot dans un environnement dynamique}\\[3pt]
-  {\small Master 1 -- TP Algorithmique avancée -- Thème 2}\\[2pt]
-  {\small \textbf{Étudiant 1} \quad \textbf{Étudiant 2} \quad \textbf{Étudiant 3} \quad -- \quad Décembre 2026}
-\end{center}
-\vspace{-4pt}
+% ---------------- Page de garde ----------------
+\begin{titlepage}
+\centering
+{\large\bfseries UNIVERSITÉ ABDERRAHMANE-MIRA DE BÉJAÏA\par}\vspace{4pt}
+{\bfseries FACULTÉ DES SCIENCES EXACTES\par}\vspace{4pt}
+{\bfseries Département Informatique\par}
+\vspace{1.5cm}
+% Adapter le nom si le fichier du logo diffère (extension facultative)
+\includegraphics[width=0.32\linewidth]{Logo_Univ_Bejaia}
+\vspace{1.5cm}
+
+{\fontsize{30}{36}\selectfont\bfseries Rapport de Projet\par}\vspace{8pt}
+{\large\bfseries Module : Algorithmique avancée (TP)\par}
+\vspace{1cm}
+\rule{0.75\linewidth}{0.4pt}\par\vspace{6pt}
+{\large\bfseries Thème\par}\vspace{2pt}
+\rule{0.75\linewidth}{0.4pt}\par\vspace{0.8cm}
+{\LARGE\bfseries Navigation intelligente d'un robot\\[2pt] dans un environnement dynamique\par}\vspace{8pt}
+{\large Thème 2 --- Niveaux N1, N2 et N3\par}\vspace{6pt}
+\rule{0.75\linewidth}{0.4pt}\par
+\vspace{1.5cm}
+\begin{minipage}[t]{0.45\linewidth}\raggedright\large
+\textbf{Présenté par :}\\
+TADJINE Said\\
+OULHACI Youlidas\\
+ALITOUCHE Abdessalam
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\linewidth}\raggedright\large
+\textbf{Encadré par :}\\
+\ldots % À compléter
+\end{minipage}
+\vfill
+{\large\bfseries Groupe : \ldots\par}\vspace{8pt} % À compléter
+{\large\bfseries Année Universitaire 2026/2027\par}
+\end{titlepage}
+\setcounter{page}{1}
 
 \section{Objectif et niveaux traités}
 Le robot doit rejoindre une destination sur une grille en évitant les obstacles ; l'interface
@@ -214,6 +245,6 @@ et réduit de 20 à 70\,\% le temps de calcul des replanifications, avec une per
 $1{,}10\times w$ l'optimal) et mesurée. Le code est modulaire et testé, ce qui permet de le
 modifier en direct pendant la démonstration.
 
-\textbf{Répartition du travail.} \emph{Étudiant 1} : \ldots\quad \emph{Étudiant 2} : \ldots\quad \emph{Étudiant 3} : \ldots
+\textbf{Répartition du travail.} \emph{S.~Tadjine} : \ldots\quad \emph{Y.~Oulhaci} : \ldots\quad \emph{A.~Alitouche} : \ldots
 
 \end{document}
