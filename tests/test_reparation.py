@@ -30,8 +30,10 @@ from simulation import (
     random_obstacle_changes,
     random_obstacle_field,
     repair_path,
+    repair_status_message,
     refreshed_path,
 )
+from strategy import simulate_loop
 
 SEED = 20261114
 GRID_COUNT = 300
@@ -627,80 +629,62 @@ def test_refreshed_path_repair_false_comportement_actuel():
     assert len(calls) == 1
 
 
+def test_repair_status_message_par_methode():
+    assert repair_status_message(
+        {"method": "local", "expansions": 17}
+    ) == "Chemin réparé localement (17 nœuds)"
+    assert repair_status_message(
+        {"method": "global", "expansions": 0}
+    ) == "Recalcul global (0 nœuds)"
+    assert repair_status_message(
+        {"method": "global", "expansions": 400, "explored": 572}
+    ) == "Recalcul global (572 nœuds)"
+    assert repair_status_message({"method": "aucune"}) == ""
+
+
+def test_repair_status_message_dict_vide_ou_incomplet():
+    assert repair_status_message({}) == ""
+    assert repair_status_message({"method": "local"}) == (
+        "Chemin réparé localement (0 nœuds)"
+    )
+    assert repair_status_message({"method": "global"}) == (
+        "Recalcul global (0 nœuds)"
+    )
+    assert repair_status_message({"expansions": 12}) == ""
+    assert repair_status_message(None) == ""
+
+
 def test_robustesse_200_ticks_reparation():
     rows = cols = 100
     grid = [[EMPTY for _ in range(cols)] for _ in range(rows)]
     robot_pos = (2, 2)
     end = (52, 52)
     rng = random.Random(20261114)
-    path = []
-    moves = 0
-    no_path = False
-    replans = 0
-    methods = {"local": 0, "global": 0, "aucune": 0}
     for r, c in random_obstacle_field(
         grid, robot_pos, end, rng, RANDOM_OBSTACLE_DENSITY
     ):
         grid[r][c] = OBSTACLE
 
-    for _ in range(200):
-        if robot_pos == end:
-            break
-        blocks, frees = random_obstacle_changes(
-            grid, robot_pos, end, rng, 2
-        )
-        for r, c in frees:
-            grid[r][c] = EMPTY
-        shortcut = freed_cells_need_replan(path, frees)
-        for r, c in blocks:
-            grid[r][c] = OBSTACLE
-        blocked = any(cell in path for cell in blocks)
-        if shortcut or blocked or not path or not path_is_clear(grid, path):
-            stats = {}
-            fresh, _elapsed, _explored, _timeout, replanned, _limit = (
-                refreshed_path(
-                    grid, robot_pos, end, path, 100, repair=True, stats=stats
-                )
-            )
-            methods[stats["method"]] += 1
-            if replanned:
-                replans += 1
-            if not fresh:
-                path = []
-                no_path = True
-                break
-            path = list(fresh)
-        step = next_free_step(grid, path)
-        if step is None:
-            stats = {}
-            fresh, _elapsed, _explored, _timeout, replanned, _limit = (
-                refreshed_path(
-                    grid, robot_pos, end, path, 100, repair=True, stats=stats
-                )
-            )
-            methods[stats["method"]] += 1
-            if replanned:
-                replans += 1
-            if not fresh:
-                path = []
-                no_path = True
-                break
-            path = list(fresh)
-            step = next_free_step(grid, path)
-            if step is None:
-                no_path = True
-                break
-        assert grid[step[0]][step[1]] != OBSTACLE, (
-            "le robot ne traverse pas d'obstacle"
-        )
-        robot_pos = step
-        if path:
-            path.pop(0)
-        moves += 1
+    result = simulate_loop(
+        grid,
+        robot_pos,
+        end,
+        rng,
+        max_steps=200,
+        rate=2,
+        time_limit_ms=100,
+        repair=True,
+    )
+    moves = result["steps"]
+    replans = result["replans"]
+    methods = result["methods"]
+    no_path = result["no_path"]
+    robot_pos = result["robot_pos"]
 
     assert robot_pos == end or no_path
     assert robot_pos != end or not no_path
     assert moves > 0
+    assert grid[result["robot_pos"][0]][result["robot_pos"][1]] != OBSTACLE
     print(
         f"     LOT 16 : {moves} pas, {replans} replanifications, "
         f"locales={methods['local']}, globales={methods['global']}, "

@@ -1,6 +1,6 @@
 # Démonstration orale — 10 minutes
 
-Objectif : montrer N1, N2, N3, puis comparer les algorithmes, sans dépendre
+Objectif : montrer N1, N2, N3, la stratégie B+A (N4), puis comparer les algorithmes, sans dépendre
 d'une manipulation improvisée. Tous les scénarios sont dans `scenarios/`.
 
 ## Préparation (avant l'oral)
@@ -10,7 +10,7 @@ d'une manipulation improvisée. Tous les scénarios sont dans `scenarios/`.
 3. Lancer `python3 main.py` et vérifier que la fenêtre tient sur l'écran.
 4. Garder ouverts : ce fichier, `audit/RESULTATS.md`, un terminal.
 5. Fermer les autres applications pour éviter les ralentissements.
-6. Vérifier que les trois fichiers de `scenarios/` sont présents.
+6. Vérifier que les quatre fichiers de `scenarios/` sont présents.
 
 ## Minutage
 
@@ -20,7 +20,8 @@ d'une manipulation improvisée. Tous les scénarios sont dans `scenarios/`.
 | 1:00–3:00 | N1 : mur fixe | obligatoire |
 | 3:00–5:30 | N2 : obstacles aléatoires | obligatoire |
 | 5:30–7:30 | N3 : timeout puis 100 ms | obligatoire |
-| 7:30–9:30 | Comparaison A*, BFS, Dijkstra, Greedy | souhaitée |
+| 7:30–8:45 | N4 : stratégie hybride B+A | obligatoire |
+| 8:45–9:30 | Comparaison A*, BFS, Dijkstra, Greedy | souhaitée |
 | 9:30–10:00 | Tests et conclusion | obligatoire |
 
 ## 0:00–1:00 — Présentation et lancement
@@ -93,7 +94,31 @@ visible à 0 ms, c'est normal sur certaines grilles : insister sur le message
 et le temps borné, puis passer directement à 100 ms. Ne jamais bloquer
 l'oral sur ce point.
 
-## 7:30–9:30 — Comparaison des algorithmes
+## 7:30–8:45 — N4 : stratégie hybride B+A
+
+**Action** : « Charger… » → `scenarios/n4_hybride.json`. Le scénario est en
+100×100, 15 % d'obstacles initiaux (graine `20261203`), obstacles aléatoires
+actifs, algorithme `Anytime`, limite 1 ms. Vérifier que la case
+« Réparation locale » est cochée. Cliquer « Calculer », puis « Lancer
+l'Animation ».
+
+**Ce que le jury doit voir** : Anytime rend un chemin complet en 1 ms
+(414 nœuds, longueur 200 mesurés sur cette grille), alors qu'A* à 1 ms
+dépasse la limite et ne renvoie qu'un chemin partiel (179 cases). Pendant
+l'animation, la métrique « Méthode » affiche « réparation locale »,
+« recalcul global » ou « - », et le message d'état indique le nombre de nœuds
+de la réparation ou du repli, sans popup. Les obstacles aléatoires continuent
+de changer ; un blocage local est réparé si le détour reste dans la marge de
+10 %, sinon un recalcul global prend le relais.
+
+**Plan B** : décocher « Réparation locale » pour comparer avec le repli
+global systématique ; ou charger `n2_aleatoire_graine.json` si la grille N4
+semble trop dense. Si l'affichage de la méthode n'apparaît pas, lancer
+`python3 tests/run_all.py` : les tests d'intégration vérifient le câblage.
+Consulter `docs/STRATEGIE.md` et `audit/RESULTATS_STRATEGIE.md` pour les
+mesures de la simulation complète.
+
+## 8:45–9:30 — Comparaison des algorithmes
 
 **Action** : recharger `n1_mur_fixe.json`. Choisir successivement `A*`,
 `BFS`, `Dijkstra`, puis `Greedy`, et cliquer « Calculer » à chaque fois.

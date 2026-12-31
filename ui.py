@@ -72,6 +72,7 @@ from simulation import (
         random_obstacle_changes,
         random_obstacle_field,
         refreshed_path,
+        repair_status_message,
         search_with_retry,
         timeout_message,
 )
@@ -162,8 +163,11 @@ class ModernPathfindingUI:
         self.time_limit_ms = TIME_LIMIT_MS  # Borne de calcul A* (F-003)
         self.timed_out = False
 
-        # Algorithme courant (F-015) : A* par défaut, choix dans le panneau.
+        # Algorithme courant (F-015) : Anytime par défaut, choix dans le panneau.
         self.algorithm = DEFAULT_ALGORITHM
+        # LOT 17 : réparation locale activée par défaut (stratégie hybride B+A).
+        self.repair_enabled = tk.BooleanVar(value=True)
+        self.repair_stats = {}
 
         # Obstacles aléatoires (F-006) : graine connue, donc démo reproductible.
         self.random_enabled = tk.BooleanVar(value=False)
@@ -436,6 +440,20 @@ class ModernPathfindingUI:
         self.limit_slider.set(TIME_LIMIT_MS)
         self.limit_slider.pack(fill=tk.X)
 
+        # LOT 17 : réparation locale des chemins bloqués, sinon repli global.
+        tk.Checkbutton(
+                sidebar,
+                text="Réparation locale",
+                variable=self.repair_enabled,
+                font=(self.font_family, 9),
+                fg=COLOR_TEXT,
+                bg=COLOR_PANEL_BG,
+                selectcolor=COLOR_CARD_BG,
+                activebackground=COLOR_PANEL_BG,
+                activeforeground=COLOR_TEXT,
+                anchor="w",
+        ).pack(fill=tk.X, pady=(5, 0))
+
         # Coloriage des cases explorées (F-037) : compare les algorithmes à l'œil.
         tk.Checkbutton(
                 sidebar,
@@ -576,6 +594,16 @@ class ModernPathfindingUI:
                 anchor="w",
         )
         self.lbl_algorithm.pack(fill=tk.X, pady=3)
+
+        self.lbl_method = tk.Label(
+                metrics_card,
+                text="Méthode : -",
+                font=(self.font_family, 9),
+                fg=COLOR_TEXT,
+                bg=COLOR_CARD_BG,
+                anchor="w",
+        )
+        self.lbl_method.pack(fill=tk.X, pady=3)
 
         self.lbl_time = tk.Label(
                 metrics_card,
@@ -790,6 +818,7 @@ class ModernPathfindingUI:
         self.path_length = 0
         self.geometric_length = 0.0
         self.callback_latency = 0.0
+        self.repair_stats = {}
         self._set_timed_out(False)
 
         self.algorithm_var.set(scenario["algorithm"])
@@ -1212,6 +1241,7 @@ class ModernPathfindingUI:
     def calculate_path(self):
         """Calcule le chemin avec l'algorithme courant et met à jour l'affichage."""
         callback_start = time.perf_counter()
+        self.repair_stats = {}
         # Départ = arrivée : arrivée immédiate, sans lancer A* (F-014).
         if at_destination(self.robot_pos, self.end):
             self.current_path = []
@@ -1255,6 +1285,12 @@ class ModernPathfindingUI:
     def update_metrics_display(self):
         """Réécrit les libellés de métriques depuis l'état courant."""
         self.lbl_algorithm.config(text=f"Algorithme : {self.algorithm}")
+        method = self.repair_stats.get("method", "aucune")
+        method_text = {
+                "local": "réparation locale",
+                "global": "recalcul global",
+        }.get(method, "-")
+        self.lbl_method.config(text=f"Méthode : {method_text}")
         self.lbl_time.config(text=f"Temps de calcul : {self.calc_time:.3f} ms")
         self.lbl_explored.config(text=f"Nœuds explorés : {self.explored_nodes}")
         self.lbl_length.config(
@@ -1274,6 +1310,7 @@ class ModernPathfindingUI:
             if at_destination(self.robot_pos, self.end):
                 self._update_status([])
                 return
+            stats = {}
             path, elapsed, explored, timed_out, replanned, used_limit = (
                     refreshed_path(
                             self.grid,
@@ -1282,12 +1319,15 @@ class ModernPathfindingUI:
                             self.current_path,
                             self.time_limit_ms,
                             self._search_runner(),
+                            repair=self.repair_enabled.get(),
+                            stats=stats,
                     )
             )
             notice = limit_status(
                     self.time_limit_ms, used_limit, path, timed_out
             )
             if replanned:
+                self.repair_stats = dict(stats)
                 if not path:
                     self._invalidate_path()
                     if notice or not timed_out:
@@ -1300,8 +1340,9 @@ class ModernPathfindingUI:
                 self.calc_time = elapsed
                 self.explored_nodes = explored
                 self._apply_path(path)
-                if notice:
-                    self.lbl_status.config(text=notice)
+                status = notice or repair_status_message(stats)
+                if status:
+                    self.lbl_status.config(text=status)
                 self.update_metrics_display()
                 self._set_timed_out(timed_out)
                 self._set_latency(callback_start)
@@ -1330,6 +1371,7 @@ class ModernPathfindingUI:
             self.stop_robot()
             return
 
+        stats = {}
         path, elapsed, explored, timed_out, replanned, used_limit = (
                 refreshed_path(
                         self.grid,
@@ -1338,12 +1380,15 @@ class ModernPathfindingUI:
                         self.current_path,
                         self.time_limit_ms,
                         self._search_runner(),
+                        repair=self.repair_enabled.get(),
+                        stats=stats,
                 )
         )
         notice = limit_status(
                 self.time_limit_ms, used_limit, path, timed_out
         )
         if replanned:
+            self.repair_stats = dict(stats)
             if not path:
                 self._invalidate_path()
                 if notice or not timed_out:
@@ -1357,8 +1402,9 @@ class ModernPathfindingUI:
             self.calc_time = elapsed
             self.explored_nodes = explored
             self._apply_path(path)
-            if notice:
-                self.lbl_status.config(text=notice)
+            status = notice or repair_status_message(stats)
+            if status:
+                self.lbl_status.config(text=status)
             self.update_metrics_display()
             self._set_timed_out(timed_out)
 
@@ -1390,6 +1436,7 @@ class ModernPathfindingUI:
     def recalculate_dynamic_path(self):
         """Recalcule le chemin après un changement d'obstacle pendant l'animation."""
         callback_start = time.perf_counter()
+        stats = {}
         path, elapsed, explored, timed_out, used_limit = search_with_retry(
                 self.grid,
                 self.robot_pos,
@@ -1397,6 +1444,8 @@ class ModernPathfindingUI:
                 self.time_limit_ms,
                 self._search_runner(),
         )
+        stats.update(method="global", explored=explored, expansions=0)
+        self.repair_stats = stats
         self.calc_time = elapsed
         self.explored_nodes = explored
 
@@ -1410,8 +1459,11 @@ class ModernPathfindingUI:
         notice = limit_status(
                 self.time_limit_ms, used_limit, path, timed_out
         )
-        if notice:
-            self.lbl_status.config(text=notice)
+        status = notice or (
+                repair_status_message(stats) if path else ""
+        )
+        if status:
+            self.lbl_status.config(text=status)
 
         self._set_timed_out(timed_out)
         self.update_metrics_display()
@@ -1424,6 +1476,8 @@ class ModernPathfindingUI:
             self.root.after_cancel(self.random_tick_id)
             self.random_tick_id = None
         self.random_enabled.set(False)
+        self.repair_enabled.set(True)
+        self.repair_stats = {}
         self.apply_random_seed()
         self.grid = create_grid()
         self.explored_cells = set()  # F-037 : plus de coloriage après reset

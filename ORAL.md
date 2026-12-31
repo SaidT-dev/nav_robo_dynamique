@@ -85,7 +85,8 @@ Les numéros de fonctions sont ceux du code actuel.
    `run_astar` et `Anytime` à `run_anytime`.
 7. `runner_for(name)` lève `ValueError` pour un nom inconnu au lieu de
    retourner silencieusement un algorithme.
-8. A* reste l'algorithme par défaut (`DEFAULT_ALGORITHM`).
+8. Anytime est l'algorithme par défaut (`DEFAULT_ALGORITHM = "Anytime"`,
+   LOT 17) ; A* reste au menu comme référence.
 9. Sur coût unitaire, BFS, Dijkstra et A* doivent trouver la même longueur ;
    Greedy peut être plus long.
 10. Le registre évite de dupliquer le choix d'algorithme dans l'interface.
@@ -457,8 +458,8 @@ recherche globale, qui donne un chemin valide et optimal.
    benchmark et l'explication orale.
 10. Comment l'interface et les scénarios l'acceptent-ils sans modification ?
     `ALGORITHMS` et `RUNNERS` contiennent `"Anytime"` ; le menu utilise
-    `list(ALGORITHMS)` et `scenario.py` valide contre `ALGORITHMS`. A* reste le
-    défaut.
+    `list(ALGORITHMS)` et `scenario.py` valide contre `ALGORITHMS`. Anytime est
+    le défaut depuis le LOT 17 ; A* reste la référence.
 
 ### `simulation.py`
 

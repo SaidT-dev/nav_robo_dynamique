@@ -298,7 +298,7 @@ def test_f038_determinisme():
 def test_f038_compatibilite_registre_simulation_scenario():
     assert "Anytime" in ALGORITHMS
     assert "Anytime" in RUNNERS
-    assert DEFAULT_ALGORITHM == "A*"
+    assert DEFAULT_ALGORITHM == "Anytime"
     assert runner_for("Anytime") is RUNNERS["Anytime"]
 
     grid = [[EMPTY for _ in range(12)] for _ in range(12)]
