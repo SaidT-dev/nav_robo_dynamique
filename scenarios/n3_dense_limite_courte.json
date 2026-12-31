@@ -11901,7 +11901,7 @@
     97
   ],
   "seed": 20261120,
-  "algorithm": "A*",
+  "algorithm": "Anytime",
   "time_limit_ms": 0,
   "random_obstacles": false
 }

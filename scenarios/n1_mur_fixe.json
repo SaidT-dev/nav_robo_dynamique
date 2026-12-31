@@ -333,7 +333,7 @@
     97
   ],
   "seed": 20261114,
-  "algorithm": "A*",
+  "algorithm": "Anytime",
   "time_limit_ms": 100,
   "random_obstacles": false
 }

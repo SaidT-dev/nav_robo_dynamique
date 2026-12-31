@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from algorithms import ALGORITHMS, DEFAULT_ALGORITHM, runner_for
+from algorithms import DEFAULT_ALGORITHM, runner_for
 from config import (
         COLOR_BG_DARK,
         COLOR_CARD_BG,
@@ -352,7 +352,8 @@ class ModernPathfindingUI:
         self.algo_combo = ttk.Combobox(
                 algo_frame,
                 textvariable=self.algorithm_var,
-                values=list(ALGORITHMS),
+                # Seul Anytime est proposé : l'équipe travaille avec cet algorithme.
+                values=[DEFAULT_ALGORITHM],
                 state="readonly",
                 width=10,
         )
@@ -821,7 +822,8 @@ class ModernPathfindingUI:
         self.repair_stats = {}
         self._set_timed_out(False)
 
-        self.algorithm_var.set(scenario["algorithm"])
+        # Seul Anytime est utilisé, quel que soit l'algorithme du scénario.
+        self.algorithm_var.set(DEFAULT_ALGORITHM)
         self.on_algorithm_change()
         self.time_limit_ms = limit
         self.limit_slider.set(limit)
