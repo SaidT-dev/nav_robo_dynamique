@@ -29,16 +29,6 @@ Aucune dépendance externe (pas de pip).
 python3 main.py
 ```
 
-## Tests
-
-```fish
-python3 tests/run_all.py
-```
-
-Tous les fichiers `tests/test_*.py` sont exécutés dans un sous-processus ; le
-script affiche les tests passés par fichier, le total, et retourne 1 en cas
-d'échec. Le total attendu est d'au moins 142 tests.
-
 ## Fenêtre
 
 La fenêtre est redimensionnable et maximisable (minimum 640×480). La zone de
@@ -47,53 +37,6 @@ taille entière (plancher 4 px). La barre latérale fait 220 px de large et
 défile verticalement si les contrôles ne tiennent pas en hauteur. Sous 14 px par
 case, les symboles sont masqués ; les couleurs du robot, du départ et de
 l'arrivée restent visibles.
-
-## Benchmark
-
-```fish
-python3 benchmark.py
-```
-
-Sans Tk : tailles, densités, graine et nombre de grilles sont paramétrables
-(`python3 benchmark.py --help`). Écrit `benchmark.csv` (ignoré par git) et
-`audit/RESULTATS.md`. Durée typique : environ 75 s.
-
-Pour comparer A* et Anytime à des budgets donnés (100×100 et 200×200, densités
-10, 20, 30 %, 20 grilles, graine 20261115) :
-
-```fish
-python3 benchmark.py --limits 1,2,5,20,100
-```
-
-Écrit `audit/RESULTATS_ANYTIME.md` (part de chemins complets, ratio
-longueur/optimale, temps moyen, passes terminées) sans toucher à
-`audit/RESULTATS.md`. Sans `--limits`, le benchmark classique reste inchangé.
-
-Pour comparer la réparation locale et le repli A* global (100×100 et 200×200,
-densités 10/20/30 %, 20 grilles par cas, tailles d'obstacle 1 à 5, graine
-20261115) :
-
-```fish
-python3 benchmark_replan.py
-```
-
-Écrit `audit/RESULTATS_REPARATION.md` (part des cas réparés localement,
-replis globaux, expansions locales contre A* global, temps moyen, ratio de
-longueur à l'optimal en moyenne et au maximum) sans toucher aux autres
-fichiers de résultats.
-
-Pour comparer la stratégie hybride B+A en simulation complète (100×100,
-densités 10 et 20 %, 20 grilles par cas, obstacles carrés de taille 2, 2 cases
-par tick, 800 pas maximum, budgets 2 et 100 ms, configurations A* sans
-réparation, A* avec réparation locale, Anytime avec réparation locale) :
-
-```fish
-python3 benchmark_strategie.py
-```
-
-Écrit `audit/RESULTATS_STRATEGIE.md` (arrivées, pas, replanifications, part
-réparée localement, temps de calcul cumulé, arrêts sans chemin ou temps
-insuffisant, ratio longueur parcourue / optimale initiale).
 
 ## Structure
 
@@ -104,18 +47,9 @@ insuffisant, ratio longueur parcourue / optimale initiale).
 - `anytime.py` : recherche initiale anytime (passes d'A* pondéré, échéance partagée, détail des passes).
 - `algorithms.py` : BFS, Dijkstra, Greedy, A*, Anytime et registre `RUNNERS` (défaut Anytime, A* référence).
 - `simulation.py` : décisions pures du robot (chemins, obstacles, messages, `repair_path` de réparation locale, `repair_status_message`).
-- `strategy.py` : boucle de simulation complète sans Tk (`simulate_loop`), partagée par le test de robustesse et `benchmark_strategie.py`.
 - `scenario.py` : lecture et validation du format JSON de scénario.
 - `ui.py` : fenêtre redimensionnable, barre latérale défilante, canvas, boutons, case « Réparation locale » cochée par défaut, métrique « Méthode » (réparation locale / recalcul global / `-`), dessin, animation, replanification.
-- `benchmark.py` : mesures comparatives en ligne de commande (`--limits` pour A* / Anytime).
-- `benchmark_replan.py` : mesures de la réparation locale et du repli A* global.
-- `benchmark_strategie.py` : simulation complète de la stratégie B+A (trois configurations A*/Anytime avec ou sans réparation).
 - `scenarios/` : quatre scénarios de soutenance (`*.json`), dont `n4_hybride.json` pour la stratégie B+A.
-- `docs/STRATEGIE.md` : explication de la stratégie hybride B+A, résultats mesurés, limites, questions d'oral.
-- `tests/` : tests sans Tk et lanceur `tests/run_all.py`.
-- `audit/` : audit des constats, journal des lots, résultats des benchmarks (`RESULTATS*.md`).
-- `DEMO.md` : déroulé de démonstration de 10 minutes.
-- `ORAL.md` : explications, questions probables, décisions à justifier.
 
 ## Scénarios
 
@@ -166,9 +100,7 @@ Dans l'interface, la case « Réparation locale » est cochée par défaut (et
 remise à coché par « Réinitialiser tout ») ; elle est transmise à tous les
 appels à `refreshed_path`. La métrique « Méthode » affiche « réparation
 locale », « recalcul global » ou « - », et le message d'état reprend
-`repair_status_message` (nombre de nœuds) sans popup. Voir
-`docs/STRATEGIE.md` pour l'explication complète et `audit/RESULTATS_STRATEGIE.md`
-pour les mesures de la simulation complète.
+`repair_status_message` (nombre de nœuds) sans popup.
 
 ## Recherche anytime
 
@@ -191,8 +123,7 @@ curseur « Limite de calcul ». La borne est vérifiée tous les 256 nœuds : el
 n'est donc pas stricte à la milliseconde, et un dépassement peut coûter
 quelques expansions supplémentaires. En cas de dépassement, l'interface
 affiche « Temps de calcul dépassé » et trace le meilleur chemin partiel connu ;
-le robot replanifie au pas suivant. Le benchmark utilise volontairement une
-limite beaucoup plus haute pour mesurer les temps réels.
+le robot replanifie au pas suivant.
 
 Depuis F-034, un dépassement qui ne laisse **aucun** chemin (poche d'un mur en
 U) relance la recherche avec une limite doublée : plancher 10 ms pour qu'une
